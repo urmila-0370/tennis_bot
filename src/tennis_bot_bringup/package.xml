@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tennis_bot_bringup</name>
+  <version>0.1.0</version>
+  <description>Launch files that start everything together.</description>
+  <maintainer email="team@example.com">Tennis Bot Team</maintainer>
+  <license>Apache-2.0</license>
+
+  <exec_depend>tennis_bot_sim</exec_depend>
+  <exec_depend>tennis_bot_slam</exec_depend>
+  <exec_depend>tennis_bot_vision</exec_depend>
+  <exec_depend>tennis_bot_navigation</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,10 @@
+# OWNER: Mina. slam_toolbox parameters. Names must match docs/interfaces.md.
+# TODO: add tuning parameters (resolution, scan matching, loop closure, ...).
+slam_toolbox:
+  ros__parameters:
+    use_sim_time: true
+    mode: mapping
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+    scan_topic: /scan

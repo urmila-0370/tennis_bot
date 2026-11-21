@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- Robot description. OWNER: Fabiha.
+     TODO:
+       - base_link: chassis (size, mass, inertia)
+       - 4 wheels with continuous joints, plus the Gazebo drive plugin (publishes /odom and
+         subscribes to /cmd_vel, see docs/interfaces.md)
+       - lidar_link and its Gazebo LiDAR sensor (-> /scan)
+       - camera_link and its Gazebo camera sensor (-> /camera/image_raw, /camera/camera_info)
+       - a way to pick up balls (see ball_pickup.py)
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="tennis_bot">
+  <link name="base_link"/>
+</robot>
