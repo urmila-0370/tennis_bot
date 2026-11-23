@@ -1,25 +1,85 @@
-"""Start Gazebo with the tennis court. OWNER: Fabiha.
 
-TODO: spawn the robot from urdf/tennis_bot.urdf.xacro, start ros_gz_bridge so the Gazebo
-topics show up in ROS with the names in docs/interfaces.md, start ball_spawner and ball_pickup.
-"""
+"""Launch the tennis court and tennis robot. OWNER: Fabiha."""
+
 import os
 
 from ament_index_python.packages import get_package_share_directory
+
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import Command, PathJoinSubstitution
+
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
+
     sim_share = get_package_share_directory('tennis_bot_sim')
     ros_gz_sim = get_package_share_directory('ros_gz_sim')
 
-    world = os.path.join(sim_share, 'worlds', 'tennis_court.sdf')
-
-    gz_sim = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(ros_gz_sim, 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': '-r ' + world}.items(),
+    # Tennis court world
+    world = os.path.join(
+        sim_share,
+        'worlds',
+        'tennis_court.sdf'
     )
 
-    return LaunchDescription([gz_sim])
+    # Robot Xacro file
+    robot_xacro = os.path.join(
+        sim_share,
+        'urdf',
+        'tennis_bot.urdf.xacro'
+    )
+
+    # Process Xacro into robot_description
+    robot_description = ParameterValue(
+        Command(['xacro ', robot_xacro]),
+        value_type=str
+    )
+
+    # Start Gazebo
+    gz_sim = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                ros_gz_sim,
+                'launch',
+                'gz_sim.launch.py'
+            )
+        ),
+        launch_arguments={
+            'gz_args': '-r ' + world
+        }.items()
+    )
+
+    # Publish robot description and TF
+    robot_state_publisher = Node(
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        parameters=[{
+            'robot_description': robot_description,
+            'use_sim_time': True
+        }],
+        output='screen'
+    )
+
+    # Spawn robot in Gazebo
+    spawn_robot = Node(
+        package='ros_gz_sim',
+        executable='create',
+        arguments=[
+            '-name', 'tennis_bot',
+            '-topic', 'robot_description',
+            '-x', '0',
+            '-y', '0',
+            '-z', '0.05'
+        ],
+        output='screen'
+    )
+
+    return LaunchDescription([
+        gz_sim,
+        robot_state_publisher,
+        spawn_robot
+    ])

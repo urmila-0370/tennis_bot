@@ -4,10 +4,9 @@
 <sdf version="1.9">
   <world name="tennis_court">
 
-    <!-- ============================== -->
+    
     <!-- 1. GAZEBO SYSTEMS              -->
-    <!-- ============================== -->
-
+    
     <plugin filename="gz-sim-physics-system"
             name="gz::sim::systems::Physics"/>
 
@@ -22,9 +21,9 @@
       <render_engine>ogre2</render_engine>
     </plugin>
 
-    <!-- ============================== -->
+   
     <!-- 2. LIGHTING                    -->
-    <!-- ============================== -->
+   
 
     <light type="directional" name="sun">
       <cast_shadows>true</cast_shadows>
@@ -34,9 +33,9 @@
       <direction>-0.5 0.1 -0.9</direction>
     </light>
 
-    <!-- ============================== -->
+   
     <!-- 3. TENNIS COURT FLOOR          -->
-    <!-- ============================== -->
+    
 
     <model name="court_floor">
       <static>true</static>
@@ -70,9 +69,9 @@
       </link>
     </model>
 
-    <!-- ============================== -->
+    
     <!-- 4. WHITE COURT LINES           -->
-    <!-- ============================== -->
+    
 
     <model name="court_lines">
       <static>true</static>
@@ -166,9 +165,9 @@
       </link>
     </model>
 
-    <!-- ============================== -->
+  
     <!-- 5. TENNIS NET                   -->
-    <!-- ============================== -->
+
 
     <model name="tennis_net">
       <static>true</static>
@@ -221,9 +220,8 @@
       </link>
     </model>
 
-    <!-- ============================== -->
     <!-- 6. TENNIS BALL 1               -->
-    <!-- ============================== -->
+
 
     <model name="tennis_ball_1">
       <pose>2 1 0.0335 0 0 0</pose>
@@ -256,10 +254,9 @@
       </link>
     </model>
 
-    <!-- ============================== -->
+    
     <!-- 7. TENNIS BALL 2               -->
-    <!-- ============================== -->
-
+    
     <model name="tennis_ball_2">
       <pose>4 -2 0.0335 0 0 0</pose>
 
@@ -291,9 +288,9 @@
       </link>
     </model>
 
-    <!-- ============================== -->
+  
     <!-- 8. TENNIS BALL 3               -->
-    <!-- ============================== -->
+    
 
     <model name="tennis_ball_3">
       <pose>-3 2 0.0335 0 0 0</pose>
