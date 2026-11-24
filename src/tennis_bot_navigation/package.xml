@@ -3,12 +3,13 @@
   <name>tennis_bot_navigation</name>
   <version>0.1.0</version>
   <description>Nav2 and the collect-balls behavior.</description>
-  <maintainer email="tasneem@example.com">Tasneem</maintainer>
+  <maintainer email="abdul909@umn.edu">Tasneem</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
+  <exec_depend>action_msgs</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
 
