@@ -1,13 +1,275 @@
 <?xml version="1.0"?>
-<!-- Robot description. OWNER: Fabiha.
-     TODO:
-       - base_link: chassis (size, mass, inertia)
-       - 4 wheels with continuous joints, plus the Gazebo drive plugin (publishes /odom and
-         subscribes to /cmd_vel, see docs/interfaces.md)
-       - lidar_link and its Gazebo LiDAR sensor (-> /scan)
-       - camera_link and its Gazebo camera sensor (-> /camera/image_raw, /camera/camera_info)
-       - a way to pick up balls (see ball_pickup.py)
--->
-<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="tennis_bot">
-  <link name="base_link"/>
+<robot name="tennis_bot"
+       xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+
+  <!-- ROBOT DIMENSIONS                  -->
+
+
+  <xacro:property name="chassis_length" value="0.45"/>
+  <xacro:property name="chassis_width" value="0.35"/>
+  <xacro:property name="chassis_height" value="0.15"/>
+
+  <xacro:property name="wheel_radius" value="0.075"/>
+  <xacro:property name="wheel_width" value="0.04"/>
+  <xacro:property name="wheel_mass" value="0.5"/>
+
+  <xacro:property name="wheel_y" value="0.155"/>
+  <xacro:property name="base_height" value="0.15"/>
+
+ 
+  <!-- MAIN ROBOT CHASSIS                -->
+
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 ${base_height}" rpy="0 0 0"/>
+      <mass value="8.0"/>
+      <inertia ixx="0.15" ixy="0.0" ixz="0.0"
+               iyy="0.25" iyz="0.0" izz="0.30"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 ${base_height}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="robot_blue">
+        <color rgba="0.1 0.2 0.8 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 ${base_height}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+  </link>
+
+ 
+  <!-- REUSABLE DRIVE WHEEL              -->
+  
+
+  <xacro:macro name="drive_wheel" params="name y">
+    <link name="${name}_link">
+      <inertial>
+        <mass value="${wheel_mass}"/>
+        <inertia ixx="0.001" ixy="0.0" ixz="0.0"
+                 iyy="0.001" iyz="0.0" izz="0.001"/>
+      </inertial>
+
+      <visual>
+        <origin rpy="1.5708 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="wheel_black">
+          <color rgba="0.05 0.05 0.05 1"/>
+        </material>
+      </visual>
+
+      <collision>
+        <origin rpy="1.5708 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="0 ${y} ${wheel_radius}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- LEFT AND RIGHT WHEELS -->
+
+  <xacro:drive_wheel name="left_wheel" y="${wheel_y}"/>
+  <xacro:drive_wheel name="right_wheel" y="${-wheel_y}"/>
+
+
+  <!-- REAR CASTER WHEEL                 -->
+ 
+
+  <link name="caster_link">
+    <inertial>
+      <mass value="0.2"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0"
+               iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+
+    <visual>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <material name="caster_grey">
+        <color rgba="0.5 0.5 0.5 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_link"/>
+    <origin xyz="-0.17 0 0.035" rpy="0 0 0"/>
+  </joint>
+
+ 
+  <!-- LIDAR SENSOR                      -->
+
+
+  <link name="lidar_link">
+    <inertial>
+      <mass value="0.15"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0"
+               iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+
+    <visual>
+      <geometry>
+        <cylinder radius="0.045" length="0.04"/>
+      </geometry>
+      <material name="lidar_black">
+        <color rgba="0.08 0.08 0.08 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <geometry>
+        <cylinder radius="0.045" length="0.04"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 0.34" rpy="0 0 0"/>
+  </joint>
+
+ 
+  <!-- CAMERA SENSOR                     -->
+  
+
+  <link name="camera_link">
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0"
+               iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+
+    <visual>
+      <geometry>
+        <box size="0.06 0.06 0.04"/>
+      </geometry>
+      <material name="camera_black">
+        <color rgba="0.05 0.05 0.05 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <geometry>
+        <box size="0.06 0.06 0.04"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.23 0 0.25" rpy="0 0 0"/>
+  </joint>
+
+  
+  <!-- GAZEBO DIFFERENTIAL DRIVE          -->
+ 
+
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system"
+            name="gz::sim::systems::DiffDrive">
+
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+
+      <wheel_separation>0.31</wheel_separation>
+      <wheel_radius>0.075</wheel_radius>
+
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+  </gazebo>
+
+
+  <!-- GAZEBO LIDAR SENSOR                -->
+  
+
+  <gazebo reference="lidar_link">
+    <sensor name="lidar_sensor" type="gpu_lidar">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>/scan</topic>
+      <update_rate>10</update_rate>
+
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>720</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+    </sensor>
+  </gazebo>
+
+  
+  <!-- GAZEBO RGB CAMERA                  -->
+ 
+
+  <gazebo reference="camera_link">
+    <sensor name="camera_sensor" type="camera">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>/camera/image_raw</topic>
+      <update_rate>30</update_rate>
+
+      <camera>
+        <horizontal_fov>1.047</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>20.0</far>
+        </clip>
+      </camera>
+
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+    </sensor>
+  </gazebo>
+
 </robot>
