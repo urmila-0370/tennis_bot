@@ -1,4 +1,4 @@
-"""Start navigation. OWNER: Tasneem.
+"""Start navigation, the collector, and temporary fake pickup and storage services. OWNER: Tasneem.
 
 TODO: also start Nav2 (nav2_bringup's navigation_launch.py) with config/nav2_params.yaml.
 """
@@ -24,13 +24,24 @@ def generate_launch_description():
             'use_sim_time': 'true',
         }.items(),
     )
-    # start the ball collection node
+    # start the ball collection node and temporary fake services
     ball_collector = Node(
         package = 'tennis_bot_navigation',
         executable = 'ball_collector',
         output = 'screen'
     )
+    fake_pickup_server = Node(  # placeholder until Gazebo pickup behavior provides this service
+        package = 'tennis_bot_navigation',
+        executable = 'fake_pickup_server',
+        output = 'screen'
+    )
+    fake_storage_server = Node(  # placeholder until Gazebo bin behavior provides this service
+        package = 'tennis_bot_navigation',
+        executable = 'fake_storage_server',
+        output = 'screen'
+    )
 
     return LaunchDescription([
-        nav2, Node(package='tennis_bot_navigation', executable='ball_collector', output='screen'),
+        nav2, ball_collector, fake_pickup_server, fake_storage_server,
+        # Node(package='tennis_bot_navigation', executable='ball_collector', output='screen'),
     ])

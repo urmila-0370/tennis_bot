@@ -1,4 +1,4 @@
-"""temporary pickup service w TurtleBot3 for check in"""
+"""Temporary pickup service w TurtleBot3 for check in."""
 import rclpy
 from rclpy.node import Node
 from std_srvs.srv import Trigger
@@ -13,8 +13,8 @@ class FakePickupServer(Node):
 
     def handle_pickup(self, request, response):
         # return a successful response for testing
-        response.success = True
-        response.message = 'fake pickup succeeded'
+        response.success = True                     # placeholder: replace with Gazebo pickup result
+        response.message = 'fake pickup succeeded'  # placeholder response until Gazebo pickup is implemented
         self.get_logger().info(response.message)
         return response
 

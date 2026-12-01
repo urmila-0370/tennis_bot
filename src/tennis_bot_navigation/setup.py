@@ -23,7 +23,9 @@ setup(
     entry_points={
         'console_scripts': [
             'ball_collector = tennis_bot_navigation.ball_collector:main',
-            'fake_pickup_server = tennis_bot_navigation.fake_pickup_server:main'
+            'fake_pickup_server = tennis_bot_navigation.fake_pickup_server:main',
+            'fake_storage_server = tennis_bot_navigation.fake_storage_server:main',
+            'fake_ball_publisher = tennis_bot_navigation.fake_ball_publisher:main',
         ],
     },
 )

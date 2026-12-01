@@ -3,10 +3,10 @@
 bt_navigator:
   ros__parameters:
     use_sim_time: true
-    enable_stamped_cmd_vel: true
-    global_frame: map
-    robot_base_frame: base_link
-    odom_topic: /odom
+    enable_stamped_cmd_vel: true  # placeholder: confirm this matches Gazebo command message type
+    global_frame: map             # placeholder: match frame published by sim SLAM
+    robot_base_frame: base_link   # placeholder: match sim robot transform frame
+    odom_topic: /odom             # placeholder: match the sim odometry topic
     bt_loop_duration: 10
     default_server_timeout: 20
     wait_for_service_timeout: 1000
@@ -23,8 +23,8 @@ bt_navigator:
 controller_server:
   ros__parameters:
     use_sim_time: true
-    enable_stamped_cmd_vel: true
-    controller_frequency: 20.0
+    enable_stamped_cmd_vel: true  # placeholder: confirm this matches Gazebo command message type
+    controller_frequency: 20.0    # placeholder: tune after running bot
     min_x_velocity_threshold: 0.001
     # tennis bot is planned to not move sideways yet
     min_y_velocity_threshold: 0.5
