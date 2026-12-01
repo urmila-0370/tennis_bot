@@ -113,7 +113,7 @@
     <collision>
       <geometry>
         <sphere radius="0.035"/>
-      </geometry>xacro src/tennis_bot_sim/urdf/tennis_bot.urdf.xacro > /tmp/tennis_bot.urdf
+      </geometry>
     </collision>
   </link>
 
@@ -147,7 +147,7 @@
       <geometry>
         <cylinder radius="0.045" length="0.04"/>
       </geometry>
-    </collision>xacro src/tennis_bot_sim/urdf/tennis_bot.urdf.xacro > /tmp/tennis_bot.urdf
+    </collision>
   </link>
 
   <joint name="lidar_joint" type="fixed">

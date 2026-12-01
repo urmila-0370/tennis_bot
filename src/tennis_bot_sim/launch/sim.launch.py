@@ -78,8 +78,20 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Bridge Gazebo topics to ROS (list is in config/bridge.yaml)
+    bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        parameters=[{
+            'config_file': os.path.join(sim_share, 'config', 'bridge.yaml'),
+            'use_sim_time': True
+        }],
+        output='screen'
+    )    
+
     return LaunchDescription([
         gz_sim,
         robot_state_publisher,
-        spawn_robot
+        spawn_robot,
+        bridge
     ])
