@@ -13,6 +13,8 @@ from std_srvs.srv import Trigger
 from action_msgs.msg import GoalStatus
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformException, TransformListener
 
 
 class State(Enum):
@@ -35,11 +37,16 @@ class BallCollector(Node):
         self.navigation_pending = False
         self.pickup_pending = False
         self.ball_frame = 'map'
+        # set the distance to stop from the ball - tune for the pickup mechanism later
+        self.declare_parameter('approach_distance', 0.45)
+        self.approach_distance = self.get_parameter('approach_distance').value
         # subscribe to ball detections
         self.create_subscription(PoseArray, '/tennis_balls', self.on_balls, 10)
         # create Nav2 action client and pickup service client
         self.nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.pickup_client = self.create_client(Trigger, '/robot/pickup')
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
 
         #  Nav2 action client (navigate_to_pose)
         self.create_timer(1.0, self.step)
@@ -87,16 +94,79 @@ class BallCollector(Node):
 
     ### psudocode - helper functions w step():
     ## choose_next_target()
-    # find known balls that are not collected or failed
-    # choose closest available ball
-    # return that ball, or none if there are no available balls
-    ## make_approach_goal(target)
-    # choose a position robot can reach near target
-    # set goal frame to "map"
-    # return navigation goal
-    ## mark_target_failed(target)
-    # record that navigation or pickup failed for this target
-    # prevent robot from immediately choosing it again
+    def choose_next_target(self):
+        # find known balls that are not collected or failed
+        available_balls = []
+        for ball in self.known_balls:
+            collected = self.find_matching_ball(ball, self.collected_balls)
+            failed = self.find_matching_ball(ball, self.failed_balls)
+            if collected is None and failed is None:
+                available_balls.append(ball)
+        if not available_balls:
+            return None
+        # find robot's current position in map frame
+        if not self.tf_buffer.can_transform('map', 'base_link', Time()):
+            self.get_logger().warning('waiting for map to base_link transform')
+            return None
+        robot = self.tf_buffer.lookup_transform('map', 'base_link', Time())
+        # choose closest available ball
+        robot_x = robot.transform.translation.x
+        robot_y = robot.transform.translation.y
+        closest_ball = available_balls[0]
+        closest_distance = math.hypot(
+            closest_ball.position.x - robot_x,
+            closest_ball.position.y - robot_y,
+        )
+        for ball in available_balls[1:]:
+            distance = math.hypot(
+                ball.position.x - robot_x,
+                ball.position.y - robot_y,
+            )
+            if distance < closest_distance:
+                closest_ball = ball
+                closest_distance = distance
+        return closest_ball
+    
+    def make_approach_goal(self, target):
+        # find robot's current position in map frame
+        if not self.tf_buffer.can_transform('map', 'base_link', Time()):
+            self.get_logger().warning('waiting for map to base_link transform')
+            return None
+        robot = self.tf_buffer.lookup_transform('map', 'base_link', Time())
+
+        # choose a point approach_distance meters from ball toward robot
+        robot_x = robot.transform.translation.x
+        robot_y = robot.transform.translation.y
+        ball_x = target.position.x
+        ball_y = target.position.y
+        x_distance = robot_x - ball_x
+        y_distance = robot_y - ball_y
+        distance = math.hypot(x_distance, y_distance)
+        if distance > 0.0:
+            goal_x = ball_x + self.approach_distance * x_distance / distance
+            goal_y = ball_y + self.approach_distance * y_distance / distance
+        else:
+            goal_x = ball_x + self.approach_distance
+            goal_y = ball_y
+
+        # face ball and return Nav2 goal
+        yaw = math.atan2(ball_y - goal_y, ball_x - goal_x)
+        goal = NavigateToPose.Goal()
+        goal.pose = PoseStamped()
+        goal.pose.header.frame_id = 'map'
+        goal.pose.header.stamp = self.get_clock().now().to_msg()
+        goal.pose.pose.position.x = goal_x
+        goal.pose.pose.position.y = goal_y
+        goal.pose.pose.orientation.z = math.sin(yaw / 2.0)
+        goal.pose.pose.orientation.w = math.cos(yaw / 2.0)
+        return goal
+    
+    def mark_target_failed(self, target):
+        # record failed target so its not immediately chosen again
+        if target is not None:
+            matching_ball = self.find_matching_ball(target, self.failed_balls)
+            if matching_ball is None:
+                self.failed_balls.append(target)
 
     def on_navigation_goal_response(self, future):
         # check whether Nav2 accepted goal
@@ -151,11 +221,17 @@ class BallCollector(Node):
         # one step of the state machine: do what the current state needs and switch
         # self.state when its job is finished.
 
+        # DONE: stop sending navigation and pickup requests
+        if self.state == State.DONE:
+            return
+
         # SEARCH: choose next known ball or wait for a fake detection
         if self.state == State.SEARCH:
             if not self.known_balls:
                 return
-            self.current_target = self.known_balls.pop(0)
+            self.current_target = self.choose_next_target()
+            if self.current_target is None:
+                return
             self.get_logger().info('ball found so switching to APPROACH')
             self.state = State.APPROACH
 
@@ -164,11 +240,9 @@ class BallCollector(Node):
             if not self.nav_client.wait_for_server(timeout_sec = 0.1):
                 self.get_logger().warning('waiting for Nav2 navigate_to_pose action')
                 return
-            goal = NavigateToPose.Goal()
-            goal.pose = PoseStamped()
-            goal.pose.header.frame_id = self.ball_frame
-            goal.pose.header.stamp = self.get_clock().now().to_msg()
-            goal.pose.pose = self.current_target
+            goal = self.make_approach_goal(self.current_target)
+            if goal is None:
+                return
             self.navigation_pending = True
             self.get_logger().info('sending ball goal to Nav2')
             future = self.nav_client.send_goal_async(goal)
@@ -186,16 +260,10 @@ class BallCollector(Node):
            
         
         # FUTURE: if state == SEARCH:
-            # if an available ball is known:
-                # choose one as curent_target
-                # state = APPROACH
             # else:
                 # send search waypoint to nav2, if no goal is atcive
                 # when search is finished and no more waypoints remain:
                     # state = DONE
-
-        # if state == DONE:
-            # stop sending goals
 
 
 def main(args=None):
