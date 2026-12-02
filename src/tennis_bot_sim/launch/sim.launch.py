@@ -1,4 +1,3 @@
-
 """Launch the tennis court and tennis robot. OWNER: Fabiha."""
 
 import os
@@ -64,14 +63,14 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Spawn robot in Gazebo
+    # Spawn robot in Gazebo (x = -6 keeps it away from the net at x = 0)
     spawn_robot = Node(
         package='ros_gz_sim',
         executable='create',
         arguments=[
             '-name', 'tennis_bot',
             '-topic', 'robot_description',
-            '-x', '0',
+            '-x', '-6',
             '-y', '0',
             '-z', '0.05'
         ],
@@ -87,7 +86,7 @@ def generate_launch_description():
             'use_sim_time': True
         }],
         output='screen'
-    )    
+    )
 
     return LaunchDescription([
         gz_sim,
