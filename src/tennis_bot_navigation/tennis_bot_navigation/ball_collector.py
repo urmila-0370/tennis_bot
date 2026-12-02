@@ -256,29 +256,43 @@ class BallCollector(Node):
             self.state = State.DONE
             return
 
-        # SEARCH: choose next known ball or wait for a fake detection
+        # TEMPORARIY ADDED IN - code below ONLY tests fake pickup and storage
+        # SEARCH: choose the first ball that has not failed or been collected
         if self.state == State.SEARCH:
-            if not self.known_balls:
-                return
-            self.current_target = self.choose_next_target()
-            if self.current_target is None:
-                return
-            self.get_logger().info('ball found so switching to APPROACH')
-            self.state = State.APPROACH
-
-        # APPROACH: send ball position to Nav2
-        if self.state == State.APPROACH and not self.navigation_pending:
-            if not self.nav_client.wait_for_server(timeout_sec = 0.1):
-                self.get_logger().warning('waiting for Nav2 navigate_to_pose action')
-                return
-            goal = self.make_approach_goal(self.current_target)
-            if goal is None:
-                return
-            self.navigation_pending = True
-            self.get_logger().info('sending ball goal to Nav2')
-            future = self.nav_client.send_goal_async(goal)
-            future.add_done_callback(self.on_navigation_goal_response)
+        self.current_target = None
+        for ball in self.known_balls:
+            collected = self.find_matching_ball(ball, self.collected_balls)
+            failed = self.find_matching_ball(ball, self.failed_balls)
+            if collected is None and failed is None:
+                self.current_target = ball
+                break
+        if self.current_target is None:
             return
+
+        # TEMPORARILY COMMENTED OUT - code below dependent on SLAM/precreated map
+        # # SEARCH: choose next known ball or wait for a fake detection
+        # if self.state == State.SEARCH:
+        #     if not self.known_balls:
+        #         return
+        #     self.current_target = self.choose_next_target()
+        #     if self.current_target is None:
+        #         return
+        #     self.get_logger().info('ball found so switching to APPROACH')
+        #     self.state = State.APPROACH
+        # 
+        # # APPROACH: send ball position to Nav2
+        # if self.state == State.APPROACH and not self.navigation_pending:
+        #     if not self.nav_client.wait_for_server(timeout_sec = 0.1):
+        #         self.get_logger().warning('waiting for Nav2 navigate_to_pose action')
+        #         return
+        #     goal = self.make_approach_goal(self.current_target)
+        #     if goal is None:
+        #         return
+        #     self.navigation_pending = True
+        #     self.get_logger().info('sending ball goal to Nav2')
+        #     future = self.nav_client.send_goal_async(goal)
+        #     future.add_done_callback(self.on_navigation_goal_response)
+        #     return
 
         # COLLECT: call pickup service after reaching goal
         if self.state == State.COLLECT and not self.pickup_pending:
