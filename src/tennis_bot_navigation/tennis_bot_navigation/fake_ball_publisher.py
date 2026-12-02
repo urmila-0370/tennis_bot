@@ -8,7 +8,7 @@ class FakeBallPublisher(Node):
     def __init__(self):
         super().__init__('fake_ball_publisher')
         # use placeholder x, y pairs; replace them with positions inside gazebo map
-        self.declare_parameter('ball_positions', [1.0, 0.5, 2.0, -0.5])     
+        self.declare_parameter('ball_positions', [0.5, -0.5, 0.5, 0.5])     
         self.ball_positions = self.get_parameter('ball_positions').value
         self.balls_pub = self.create_publisher(PoseArray, '/tennis_balls', 10)
         self.create_timer(1.0, self.publish_balls)
@@ -20,7 +20,7 @@ class FakeBallPublisher(Node):
             return
 
         msg = PoseArray()
-        msg.header.frame_id = 'map'         # placeholder: match sim SLAM map frame
+        msg.header.frame_id = 'odom'         # placeholder: match sim SLAM map frame
         msg.header.stamp = self.get_clock().now().to_msg()
         for index in range(0, len(self.ball_positions), 2):
             ball = Pose()
