@@ -29,16 +29,19 @@ def generate_launch_description():
         package = 'tennis_bot_navigation',
         executable = 'ball_collector',
         output = 'screen'
+        parameters = [{'use_sim_time' : True}],
     )
     fake_pickup_server = Node(  # placeholder until Gazebo pickup behavior provides this service
         package = 'tennis_bot_navigation',
         executable = 'fake_pickup_server',
-        output = 'screen'
+        output = 'screen',
+        parameters = [{'use_sim_time' : True}],
     )
     fake_storage_server = Node(  # placeholder until Gazebo bin behavior provides this service
         package = 'tennis_bot_navigation',
         executable = 'fake_storage_server',
-        output = 'screen'
+        output = 'screen',
+        parameters = [{'use_sim_time' : True}],
     )
 
     return LaunchDescription([
