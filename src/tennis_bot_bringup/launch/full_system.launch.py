@@ -20,5 +20,5 @@ def generate_launch_description():
         include('tennis_bot_sim', 'sim.launch.py'),
         include('tennis_bot_slam', 'slam.launch.py'),
         include('tennis_bot_vision', 'vision.launch.py'),
-        include('tennis_bot_navigation', 'navigation.launch.py'),
+        include('tennis_bot_navigation', 'navigation_launch.py'),
     ])

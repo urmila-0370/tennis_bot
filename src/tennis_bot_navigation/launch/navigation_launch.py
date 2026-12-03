@@ -17,7 +17,7 @@ def generate_launch_description():
     # start nav2 with the tennis bot settings
     nav2 = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(nav2_share, 'launch', 'navigation.launch.py')
+            os.path.join(nav2_share, 'launch', 'navigation_launch.py')
         ),
         launch_arguments = {
             'params_file': config,
@@ -31,6 +31,13 @@ def generate_launch_description():
         output = 'screen',
         parameters = [{'use_sim_time' : True}],
     )
+    # commenting out to maintain only ONE publisher when running in ternunal
+    #fake_ball_publisher = Node( # placeholder until Gazebo pickup behavior provides this service
+    #    package = 'tennis_bot_navigation',
+    #    executable = 'fake_ball_publisher',
+    #    output = 'screen',
+    #    parameters = [{'use_sim_time' : True}],
+    #)
     fake_pickup_server = Node(  # placeholder until Gazebo pickup behavior provides this service
         package = 'tennis_bot_navigation',
         executable = 'fake_pickup_server',
