@@ -28,7 +28,7 @@ def generate_launch_description():
     ball_collector = Node(
         package = 'tennis_bot_navigation',
         executable = 'ball_collector',
-        output = 'screen'
+        output = 'screen',
         parameters = [{'use_sim_time' : True}],
     )
     fake_pickup_server = Node(  # placeholder until Gazebo pickup behavior provides this service
