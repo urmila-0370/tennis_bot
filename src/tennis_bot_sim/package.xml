@@ -2,14 +2,28 @@
 <package format="3">
   <name>tennis_bot_sim</name>
   <version>0.1.0</version>
-  <description>Gazebo world, robot model, sensors and ball pickup.</description>
-  <maintainer email="fabiha@example.com">Fabiha</maintainer>
+
+  <description>
+    Gazebo world, robot model, sensors, dynamic ball spawning and pickup.
+  </description>
+
+  <maintainer email="yavi0001@umn.edu">Fabiha</maintainer>
   <license>Apache-2.0</license>
 
+  <!-- ROS 2 Python -->
   <exec_depend>rclpy</exec_depend>
+
+  <!-- ROS messages and services -->
   <exec_depend>std_srvs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+
+  <!-- Gazebo integration -->
   <exec_depend>ros_gz_sim</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
+
+  <!-- Package and robot description -->
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>xacro</exec_depend>
 
   <export>

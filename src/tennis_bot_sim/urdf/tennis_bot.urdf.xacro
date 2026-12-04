@@ -1,15 +1,12 @@
 <?xml version="1.0"?>
 <robot name="tennis_bot"
        xmlns:xacro="http://www.ros.org/wiki/xacro">
-
-
-  <!-- ROBOT DIMENSIONS                  -->
+  <!-- ROBOT DIMENSIONS                 -->
 
 
   <xacro:property name="chassis_length" value="0.45"/>
   <xacro:property name="chassis_width" value="0.35"/>
   <xacro:property name="chassis_height" value="0.15"/>
-
   <xacro:property name="wheel_radius" value="0.075"/>
   <xacro:property name="wheel_width" value="0.04"/>
   <xacro:property name="wheel_mass" value="0.5"/>
@@ -49,6 +46,7 @@
 
 
   <!-- REUSABLE DRIVE WHEEL              -->
+
 
 
   <xacro:macro name="drive_wheel" params="name y">
@@ -189,6 +187,103 @@
     <origin xyz="0.23 0 0.25" rpy="0 0 0"/>
   </joint>
 
+
+  <!-- REAR TENNIS BALL COLLECTION BASKET -->
+
+  <xacro:property name="basket_length" value="0.30"/>
+  <xacro:property name="basket_width" value="0.32"/>
+  <xacro:property name="basket_height" value="0.22"/>
+  <xacro:property name="basket_wall" value="0.015"/>
+
+  <link name="basket_link">
+
+    <inertial>
+      <origin xyz="0 0 0.11" rpy="0 0 0"/>
+      <mass value="0.8"/>
+      <inertia ixx="0.006" ixy="0" ixz="0"
+               iyy="0.008" iyz="0" izz="0.008"/>
+    </inertial>
+
+    <!-- Basket bottom -->
+    <visual>
+      <origin xyz="0 0 0.015" rpy="0 0 0"/>
+      <geometry>
+        <box size="${basket_length} ${basket_width} 0.03"/>
+      </geometry>
+      <material name="basket_blue">
+        <color rgba="0.1 0.65 0.85 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0.015" rpy="0 0 0"/>
+      <geometry>
+        <box size="${basket_length} ${basket_width} 0.03"/>
+      </geometry>
+    </collision>
+
+    <!-- Left wall -->
+    <visual>
+      <origin xyz="0 0.16 0.125"/>
+      <geometry>
+        <box size="0.30 0.015 0.22"/>
+      </geometry>
+      <material name="basket_blue">
+        <color rgba="0.1 0.65 0.85 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0.16 0.125"/>
+      <geometry>
+        <box size="0.30 0.015 0.22"/>
+      </geometry>
+    </collision>
+
+    <!-- Right wall -->
+    <visual>
+      <origin xyz="0 -0.16 0.125"/>
+      <geometry>
+        <box size="0.30 0.015 0.22"/>
+      </geometry>
+      <material name="basket_blue">
+        <color rgba="0.1 0.65 0.85 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 -0.16 0.125"/>
+      <geometry>
+        <box size="0.30 0.015 0.22"/>
+      </geometry>
+    </collision>
+
+    <!-- Rear wall -->
+    <visual>
+      <origin xyz="-0.15 0 0.125"/>
+      <geometry>
+        <box size="0.015 0.32 0.22"/>
+      </geometry>
+      <material name="basket_blue">
+        <color rgba="0.1 0.65 0.85 1"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="-0.15 0 0.125"/>
+      <geometry>
+        <box size="0.015 0.32 0.22"/>
+      </geometry>
+    </collision>
+
+  </link>
+
+  <!-- Attach basket behind robot -->
+  <joint name="basket_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="basket_link"/>
+    <origin xyz="-0.38 0 0.04" rpy="0 0 0"/>
+  </joint>
 
   <!-- GAZEBO DIFFERENTIAL DRIVE          -->
 
