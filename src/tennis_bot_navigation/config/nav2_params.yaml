@@ -1,5 +1,13 @@
 # OWNER: Tasneem. 
 #### referenced from: https://github.com/turtlebot/turtlebot4/blob/jazzy/turtlebot4_navigation/config/nav2.yaml
+amcl:
+ ros__parameters:
+   use_sim_time: true
+   global_frame_id: "map"
+   odom_frame_id: "odom"
+   base_frame_id: "base_link"
+   scan_topic: "/scan"
+
 collision_monitor:
   ros__parameters:
     use_sim_time: true
