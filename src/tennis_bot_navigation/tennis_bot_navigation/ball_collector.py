@@ -205,10 +205,8 @@ class BallCollector(Node):
         goal_handle = future.result()
         if not goal_handle.accepted:
             self.navigation_pending = False
-            self.failed_balls.append(self.current_target)
-            self.current_target = None
-            self.state = State.SEARCH
-            self.get_logger().warning('Nav2 rejected goal')
+            self.get_logger().warning('Nav2 rejected goal so retrying same ball')
+            self.state = State.APPROACH
             return
         # wait for Nav2 to finish moving to goal
         result = goal_handle.get_result_async()
