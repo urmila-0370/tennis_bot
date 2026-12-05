@@ -53,8 +53,10 @@ class BallCollector(Node):
         self.set_sdf_to_map_transform(
            sdf_a=(6.0, -5.485),
            sdf_b=(6.0, 5.485),
-           map_a=(6.0, -5.5),
-           map_b=(6.0, 5.5),
+           map_a=(6.0, -4.485),
+           map_b=(6.0, 6.485),
+           #map_a=(6.0, -5.5),
+           #map_b=(6.0, 5.5),
         )
 
         # subscribe to ball detections
