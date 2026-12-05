@@ -8,6 +8,7 @@ from enum import Enum, auto
 
 import rclpy
 import math
+import copy
 from geometry_msgs.msg import PoseArray, PoseStamped
 from rclpy.node import Node
 from std_srvs.srv import Trigger
@@ -45,9 +46,17 @@ class BallCollector(Node):
         self.declare_parameter('approach_distance', 0.45)   # placeholder: tune for sim pickup mechanism
         self.approach_distance = self.get_parameter('approach_distance').value
         # set the number of balls the bin can hold
-        self.declare_parameter('bin_capacity', 5)           # placeholder: set from sim bin capacity
+        self.declare_parameter('bin_capacity', 10)           # placeholder: set from sim bin capacity
         self.bin_capacity = self.get_parameter('bin_capacity').value
         self.bin_count = 0
+
+        self.set_sdf_to_map_transform(
+           sdf_a=(6.0, -5.485),
+           sdf_b=(6.0, 5.485),
+           map_a=(6.0, -5.5),
+           map_b=(6.0, 5.5),
+        )
+
         # subscribe to ball detections
         self.create_subscription(PoseArray, '/tennis_balls', self.on_balls, 10)
         # create Nav2 action client and pickup + storage service clients
@@ -79,26 +88,73 @@ class BallCollector(Node):
                 return ball
         return None
     
+    def set_sdf_to_map_transform(self, sdf_a, sdf_b, map_a, map_b):
+       # calculate rotation using two matching landmarks
+       sdf_dx = sdf_b[0] - sdf_a[0]
+       sdf_dy = sdf_b[1] - sdf_a[1]
+       map_dx = map_b[0] - map_a[0]
+       map_dy = map_b[1] - map_a[1]
+
+       sdf_angle = math.atan2(sdf_dy, sdf_dx)
+       map_angle = math.atan2(map_dy, map_dx)
+       self.sdf_to_map_yaw = map_angle - sdf_angle
+
+       # calculate translation so landmark A matches
+       cosine = math.cos(self.sdf_to_map_yaw)
+       sine = math.sin(self.sdf_to_map_yaw)
+       self.sdf_to_map_x = map_a[0] - (
+           cosine * sdf_a[0] - sine * sdf_a[1]
+       )
+       self.sdf_to_map_y = map_a[1] - (
+           sine * sdf_a[0] + cosine * sdf_a[1]
+       )
+
+    def transform_sdf_position_to_map(self, x_sdf, y_sdf):
+        cosine = math.cos(self.sdf_to_map_yaw)
+        sine = math.sin(self.sdf_to_map_yaw)
+
+        x_map = (
+            cosine * x_sdf
+            - sine * y_sdf
+            + self.sdf_to_map_x
+        )
+        y_map = (
+            sine * x_sdf
+            + cosine * y_sdf
+            + self.sdf_to_map_y
+        )
+        return x_map, y_map
+
 
     def on_balls(self, msg):
         # add new balls to self.known_balls, ignoring ones we already know about
         # (the same ball is seen many times) and ones already collected.
         
         # fake ball poses must use map frame, like Nav2 goals
-        if msg.header.frame_id and msg.header.frame_id != 'map':
-            self.get_logger().warning('expected /tennis_balls in map frame')
+        if msg.header.frame_id not in ('map', 'tennis_court'):
+            self.get_logger().warning('expected /tennis_balls in map or tennis_court frame')
             return
         # add detections that are not already known, collected, failed, or targeted
         for ball in msg.poses:
-            already_known = self.find_matching_ball(ball, self.known_balls)
-            already_collected = self.find_matching_ball(ball, self.collected_balls)
-            already_failed = self.find_matching_ball(ball, self.failed_balls)
+            map_ball = copy.deepcopy(ball)
+
+            if msg.header.frame_id == 'tennis_court':
+                map_ball.position.x, map_ball.position.y = (
+                    self.transform_sdf_position_to_map(
+                        ball.position.x,
+                        ball.position.y,
+                    )
+                )
+
+            already_known = self.find_matching_ball(map_ball, self.known_balls)
+            already_collected = self.find_matching_ball(map_ball, self.collected_balls)
+            already_failed = self.find_matching_ball(map_ball, self.failed_balls)
             is_current_target = (
                 self.current_target is not None
-                and self.distance_between(ball, self.current_target) < 0.30
+                and self.distance_between(map_ball, self.current_target) < 0.30
             )
             if not (already_known or already_collected or already_failed or is_current_target):
-                self.known_balls.append(ball)
+                self.known_balls.append(map_ball)
  
 
     ### psudocode - helper functions w step():
