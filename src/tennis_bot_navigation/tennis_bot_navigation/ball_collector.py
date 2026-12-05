@@ -84,9 +84,9 @@ class BallCollector(Node):
         # add new balls to self.known_balls, ignoring ones we already know about
         # (the same ball is seen many times) and ones already collected.
         
-        # fake ball poses must use odom (switch to map for actual) frame, like Nav2 goals
-        if msg.header.frame_id and msg.header.frame_id != 'odom':
-            self.get_logger().warning('expected /tennis_balls in odom frame')
+        # fake ball poses must use map frame, like Nav2 goals
+        if msg.header.frame_id and msg.header.frame_id != 'map':
+            self.get_logger().warning('expected /tennis_balls in map frame')
             return
         # add detections that are not already known, collected, failed, or targeted
         for ball in msg.poses:
@@ -114,13 +114,13 @@ class BallCollector(Node):
         if not available_balls:
             return None
         
-        # find robot's current position in Gazebo odom frame
-        if not self.tf_buffer.can_transform('odom', 'base_link', Time()):
-            self.get_logger().warning('waiting for odom to base_link transform')
+        # find robot's current position in Gazebo map frame
+        if not self.tf_buffer.can_transform('map', 'base_link', Time()):
+            self.get_logger().warning('waiting for map to base_link transform')
             return None
 
         robot = self.tf_buffer.lookup_transform(
-            'odom',
+            'map',
             'base_link',
             Time()
         )
@@ -149,22 +149,22 @@ class BallCollector(Node):
         return closest_ball
     
     def make_approach_goal(self, target):
-        # find robot's current position in Gazebo odom frame
-        if not self.tf_buffer.can_transform('odom', 'base_link', Time()):
-            self.get_logger().warning('waiting for odom to base_link transform')
+        # find robot's current position in Gazebo map frame
+        if not self.tf_buffer.can_transform('map', 'base_link', Time()):
+            self.get_logger().warning('waiting for map to base_link transform')
             return None
 
         robot = self.tf_buffer.lookup_transform(
-            'odom',
+            'map',
             'base_link',
             Time()
         )
         
-        ## find robot's current position in map frame
-        #if not self.tf_buffer.can_transform('map', 'base_link', Time()):    # placeholder: match Gazebo/SLAM TF frame names
-        #    self.get_logger().warning('waiting for map to base_link transform')
-        #    return None
-        #robot = self.tf_buffer.lookup_transform('map', 'base_link', Time()) # placeholder: match Gazebo/SLAM TF frame names
+        # find robot's current position in map frame
+        if not self.tf_buffer.can_transform('map', 'base_link', Time()):    # placeholder: match Gazebo/SLAM TF frame names
+            self.get_logger().warning('waiting for map to base_link transform')
+            return None
+        robot = self.tf_buffer.lookup_transform('map', 'base_link', Time()) # placeholder: match Gazebo/SLAM TF frame names
 
         # choose a point approach_distance meters from ball toward robot
         robot_x = robot.transform.translation.x
@@ -185,7 +185,7 @@ class BallCollector(Node):
         yaw = math.atan2(ball_y - goal_y, ball_x - goal_x)
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
-        goal.pose.header.frame_id = 'odom'       # placeholder - switch back to map for actual
+        goal.pose.header.frame_id = 'map'       # placeholder - switch back to map for actual
         goal.pose.header.stamp = self.get_clock().now().to_msg()
         goal.pose.pose.position.x = goal_x
         goal.pose.pose.position.y = goal_y
@@ -205,10 +205,8 @@ class BallCollector(Node):
         goal_handle = future.result()
         if not goal_handle.accepted:
             self.navigation_pending = False
-            self.failed_balls.append(self.current_target)
-            self.current_target = None
-            self.state = State.SEARCH
-            self.get_logger().warning('Nav2 rejected goal')
+            self.get_logger().warning('Nav2 rejected goal so retrying same ball')
+            self.state = State.APPROACH
             return
         # wait for Nav2 to finish moving to goal
         result = goal_handle.get_result_async()
@@ -279,32 +277,16 @@ class BallCollector(Node):
             self.state = State.DONE
             return
 
-        # TEMPORARIY ADDED IN - code below ONLY tests fake pickup and storage
-        # SEARCH: choose the first ball that has not failed or been collected
+        # SEARCH: choose next known ball or wait for a fake detection
         if self.state == State.SEARCH:
-            self.current_target = None
-            for ball in self.known_balls:
-                collected = self.find_matching_ball(ball, self.collected_balls)
-                failed = self.find_matching_ball(ball, self.failed_balls)
-                if collected is None and failed is None:
-                    self.current_target = ball
-                    break
+            if not self.known_balls:
+                return
+            self.current_target = self.choose_next_target()
             if self.current_target is None:
                 return
             self.get_logger().info('ball found so switching to APPROACH')
             self.state = State.APPROACH
-
-        # TEMPORARILY COMMENTED OUT - code below dependent on SLAM/precreated map
-        # # SEARCH: choose next known ball or wait for a fake detection
-        # if self.state == State.SEARCH:
-        #     if not self.known_balls:
-        #         return
-        #     self.current_target = self.choose_next_target()
-        #     if self.current_target is None:
-        #         return
-        #     self.get_logger().info('ball found so switching to APPROACH')
-        #     self.state = State.APPROACH
-        # 
+         
         # APPROACH: send ball position to Nav2
         if self.state == State.APPROACH and not self.navigation_pending:
             if not self.nav_client.wait_for_server(timeout_sec = 0.1):
