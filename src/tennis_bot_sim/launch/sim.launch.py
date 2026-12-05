@@ -94,7 +94,8 @@ def generate_launch_description():
         executable='parameter_bridge',
         arguments=[
             '/world/tennis_court/create@ros_gz_interfaces/srv/SpawnEntity',
-            '/world/tennis_court/remove@ros_gz_interfaces/srv/DeleteEntity'
+            '/world/tennis_court/remove@ros_gz_interfaces/srv/DeleteEntity',
+            '/world/tennis_court/pose/info@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'
         ],
         output='screen'
     )
