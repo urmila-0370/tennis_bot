@@ -88,9 +88,21 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Bridge Gazebo create/remove services so ROS nodes can spawn and delete balls
+    service_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        arguments=[
+            '/world/tennis_court/create@ros_gz_interfaces/srv/SpawnEntity',
+            '/world/tennis_court/remove@ros_gz_interfaces/srv/DeleteEntity'
+        ],
+        output='screen'
+    )
+
     return LaunchDescription([
         gz_sim,
         robot_state_publisher,
         spawn_robot,
-        bridge
+        bridge,
+        service_bridge
     ])
