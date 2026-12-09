@@ -245,6 +245,32 @@ class BallCollector(Node):
         goal.pose.pose.orientation.w = math.cos(yaw / 2.0)
         return goal
 
+    def retarget_if_closer_ball(self):
+        # while driving to a ball, switch if a clearly closer ball is now known
+        if self.state != State.APPROACH or self.current_target is None:
+            return
+        if self.nav_purpose != 'ball' or not self.navigation_pending:
+            return
+        if self.nav_goal_handle is None:
+            return                      # goal not accepted yet
+        robot = self.get_robot_position()
+        if robot is None:
+            return
+        closest = self.choose_next_target()
+        if closest is None or closest is self.current_target:
+            return
+        current_distance = math.hypot(
+            self.current_target.position.x - robot[0],
+            self.current_target.position.y - robot[1])
+        closest_distance = math.hypot(
+            closest.position.x - robot[0],
+            closest.position.y - robot[1])
+        # only switch if it is clearly closer, so it doesn't flip back and forth
+        if closest_distance < 0.7 * current_distance and current_distance - closest_distance > 0.5:
+            self.get_logger().info('closer ball found so switching target')
+            self.current_target = closest
+            self.cancel_navigation_goal()
+
     def make_approach_goal(self, target):
         # find robot's current position in map frame
         robot = self.get_robot_position()
@@ -432,6 +458,8 @@ class BallCollector(Node):
             self.cancel_navigation_goal()
             self.state = State.DONE
             return
+
+        self.retarget_if_closer_ball()
 
         # SEARCH: go for closest known ball, otherwise keep patrolling court
         if self.state == State.SEARCH:

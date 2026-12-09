@@ -99,15 +99,15 @@ controller_server:
     # using Regulated Pure Pursuit bc much lighter on the CPU than MPPI
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.35             # m/s cruising speed (velocity_smoother max is 0.4)
-      lookahead_dist: 0.6
+      desired_linear_vel: 0.6             # m/s cruising speed (velocity_smoother max is 0.4)
+      lookahead_dist: 0.8
       min_lookahead_dist: 0.3
-      max_lookahead_dist: 0.9
+      max_lookahead_dist: 1.2
       lookahead_time: 1.5
       use_velocity_scaled_lookahead_dist: false
-      rotate_to_heading_angular_vel: 0.6  # rad/s when turning in place - more "gentle" now
+      rotate_to_heading_angular_vel: 0.9  # rad/s when turning in place - more "gentle" now
       use_rotate_to_heading: true         # turn on the spot first instead of arcing
-      rotate_to_heading_min_angle: 0.785  # 45 deg
+      rotate_to_heading_min_angle: 1.2  # 45 deg
       allow_reversing: false              # drive forward only, so the camera looks ahead
       max_angular_accel: 1.0              # matches velocity_smoother
       transform_tolerance: 0.1
@@ -118,7 +118,7 @@ controller_server:
       use_regulated_linear_velocity_scaling: true
       use_cost_regulated_linear_velocity_scaling: false
       regulated_linear_scaling_min_radius: 0.9
-      regulated_linear_scaling_min_speed: 0.25
+      regulated_linear_scaling_min_speed: 0.35
       max_robot_pose_search_dist: 10.0
 
 local_costmap:
@@ -248,10 +248,10 @@ velocity_smoother:
     smoothing_frequency: 20.0
     feedback: "OPEN_LOOP"
     # [x, y, theta]; limits for everything Nav2 sends to the robot - gentle 
-    max_velocity: [0.4, 0.0, 1.0]
+    max_velocity: [0.7, 0.0, 1.2]
     min_velocity: [-0.2, 0.0, -1.0]
-    max_accel: [0.5, 0.0, 1.0]
-    max_decel: [-0.5, 0.0, -1.0]
+    max_accel: [0.8, 0.0, 1.2]
+    max_decel: [-0.8, 0.0, -1.2]
 
 # behavior_server:
     # use "map", "odom", and "base_link" for its frames
