@@ -1,6 +1,6 @@
 """Decides what the robot does next. OWNER: Tasneem.
 
-Subscribes: /tennis_balls
+Subscribes: /tennis_balls, /balls_collected (sim roller count)
 Uses:       Nav2 (navigate_through_poses + navigate_to_pose actions), /robot/pickup service, /robot/store_ball service
 States:     SEARCH -> APPROACH -> COLLECT -> STORE -> back to SEARCH ... -> DONE
 """
@@ -8,8 +8,9 @@ from enum import Enum, auto
 
 import rclpy
 import math
-from geometry_msgs.msg import PoseArray, PoseStamped
+from geometry_msgs.msg import Pose, PoseArray, PoseStamped
 from rclpy.node import Node
+from std_msgs.msg import Int32
 from std_srvs.srv import Trigger
 from action_msgs.msg import GoalStatus
 from nav2_msgs.action import NavigateThroughPoses, NavigateToPose
@@ -21,7 +22,7 @@ from tf2_ros import Buffer, TransformException, TransformListener
 class State(Enum):
     SEARCH = auto()    # patrol court (lawnmower waypoints, without stopping) until ball is seen
     APPROACH = auto()  # drive onto closest known ball
-    COLLECT = auto()   # call /robot/pickup to grab ball
+    COLLECT = auto()   # call /robot/pickup to grab ball (skipped if roller already grabbed it)
     STORE = auto()     # place collected ball in bin on robot
     DONE = auto()      # stop when bin is full, or court is covered and no balls are left
 
@@ -51,8 +52,8 @@ class BallCollector(Node):
         # two ball positions closer than this are same ball
         self.declare_parameter('ball_match_distance', 0.4)
         self.ball_match_distance = self.get_parameter('ball_match_distance').value
-        # ignore sightings this close to a collected ball (fake pickup leaves ball in sim)
-        self.declare_parameter('collected_ignore_distance', 1.0)
+        # ignore sightings this close to a collected ball (tracker keeps publishing it for a while)
+        self.declare_parameter('collected_ignore_distance', 0.6)
         self.collected_ignore_distance = self.get_parameter('collected_ignore_distance').value
         # patrol route in map frame as flat list [x1, y1, x2, y2, ...]
         self.declare_parameter('patrol_waypoints', [0.0, 0.0])
@@ -64,13 +65,25 @@ class BallCollector(Node):
         self.patrol_goal_start = 0      # patrol_index when current patrol goal was sent
         self.patrol_remaining = None    # waypoints Nav2 still has to pass (from its feedback)
         self.bin_count = 0
+        # sim's ball_pickup roller grabs any ball it drives over and counts it on /balls_collected
+        self.sim_collected = 0          # last count from /balls_collected
+        self.target_picked_up = False   # roller already grabbed current target
+        self.pickup_attempts = 0        # /robot/pickup calls for current target
+        # how close current target must be when roller count goes up to count as that ball
+        self.declare_parameter('roller_match_distance', 0.8)
+        self.roller_match_distance = self.get_parameter('roller_match_distance').value
+        # /robot/pickup tries before giving up on a ball
+        self.declare_parameter('pickup_retries', 3)
+        self.pickup_retries = self.get_parameter('pickup_retries').value
         # subscribe to ball detections
         self.create_subscription(PoseArray, '/tennis_balls', self.on_balls, 10)
+        # subscribe to sim roller count
+        self.create_subscription(Int32, '/balls_collected', self.on_collected_count, 10)
         # create Nav2 action client and pickup + storage service clients
         self.nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         # patrol drives through all remaining waypoints in one goal, so it doesn't stop at each
         self.patrol_client = ActionClient(self, NavigateThroughPoses, 'navigate_through_poses')
-        self.pickup_client = self.create_client(Trigger, '/robot/pickup')       # fake_pickup_server until sim pickup is used
+        self.pickup_client = self.create_client(Trigger, '/robot/pickup')       # sim ball_pickup node
         self.store_client = self.create_client(Trigger, '/robot/store_ball')    # fake_storage_server until sim has bin service
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -124,7 +137,61 @@ class BallCollector(Node):
                 self.known_balls.append(ball)
 
 
+    def on_collected_count(self, msg):
+        # sim roller removed ball(s) from Gazebo; count only goes up
+        new_balls = msg.data - self.sim_collected
+        self.sim_collected = msg.data
+        if new_balls <= 0:
+            return
+        robot = self.get_robot_pose()
+
+        # roller grabbed ball we were driving to, so stop driving and store it
+        if (self.state in (State.APPROACH, State.COLLECT)
+                and self.current_target is not None
+                and robot is not None
+                and math.hypot(self.current_target.position.x - robot[0],
+                               self.current_target.position.y - robot[1]) < self.roller_match_distance):
+            self.get_logger().info('roller grabbed target ball so switching to STORE')
+            self.target_picked_up = True
+            if self.state == State.APPROACH:
+                self.cancel_navigation_goal()
+                self.state = State.STORE
+            new_balls -= 1
+
+        # any other ball the roller drove over (e.g. while patrolling) is in the bin too
+        if new_balls > 0:
+            self.bin_count += new_balls
+            self.get_logger().info(f'roller picked up {new_balls} ball(s) on the way ({self.bin_count} / {self.bin_capacity})')
+            if robot is not None:
+                # roller is in front of base_link, so remember spot a bit ahead as collected
+                robot_x, robot_y, robot_yaw = robot
+                ahead_x = robot_x + 0.25 * math.cos(robot_yaw)
+                ahead_y = robot_y + 0.25 * math.sin(robot_yaw)
+                self.collected_balls.append(self.make_ball_pose(ahead_x, ahead_y))
+                self.known_balls = [
+                    ball for ball in self.known_balls
+                    if ball is self.current_target
+                    or math.hypot(ball.position.x - ahead_x, ball.position.y - ahead_y) >= self.collected_ignore_distance
+                ]
+
+
     ### helper functions w step()
+    def make_ball_pose(self, x, y):
+        # ball position as a Pose, same as the ones in /tennis_balls
+        ball = Pose()
+        ball.position.x = x
+        ball.position.y = y
+        return ball
+
+    def get_robot_pose(self):
+        # robot's x, y, and yaw in map frame, or None if TF isn't ready yet
+        if not self.tf_buffer.can_transform('map', 'base_link', Time()):
+            return None
+        robot = self.tf_buffer.lookup_transform('map', 'base_link', Time())
+        q = robot.transform.rotation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        return robot.transform.translation.x, robot.transform.translation.y, yaw
+
     def get_robot_position(self):
         # find robot's current position in map frame, or None if TF isn't ready yet
         if not self.tf_buffer.can_transform('map', 'base_link', Time()):
@@ -295,12 +362,15 @@ class BallCollector(Node):
                 self.patrol_index = self.patrol_goal_start + self.patrol_waypoints_passed() + 1
             return
 
+        # ball goal: roller already grabbed ball (STORE) or bin filled up, so ignore result
+        if self.state != State.APPROACH:
+            return
         # ball goal: move to COLLECT if Nav2 reached goal
         if result.status == GoalStatus.STATUS_SUCCEEDED:
             self.get_logger().info('reached ball so switching to COLLECT')
             self.state = State.COLLECT
         elif result.status == GoalStatus.STATUS_CANCELED:
-            pass    # cancelled because bin filled up
+            pass    # cancelled because roller grabbed ball or bin filled up
         else:
             self.mark_target_failed(self.current_target)
             self.current_target = None
@@ -311,9 +381,14 @@ class BallCollector(Node):
         # move to STORE after successful pickup
         self.pickup_pending = False
         response = future.result()
-        if response.success:
+        if self.state != State.COLLECT:
+            return      # roller count already moved us to STORE
+        if response.success or self.target_picked_up:
             self.get_logger().info('ball picked up so switching to STORE')
             self.state = State.STORE
+        elif self.pickup_attempts < self.pickup_retries:
+            # roller may have just removed ball and /balls_collected hasn't arrived yet, so try again
+            self.get_logger().warning(f'pickup failed ({response.message}) so trying again')
         else:
             self.mark_target_failed(self.current_target)
             self.get_logger().warning(f'pickup failed ({response.message}) so returning to SEARCH')
@@ -333,6 +408,7 @@ class BallCollector(Node):
             ]
             self.get_logger().info(f'ball stored ({self.bin_count} / {self.bin_capacity})')
             self.current_target = None
+            self.target_picked_up = False
             if self.bin_count >= self.bin_capacity:
                 self.get_logger().info('bin is full so stopping collection')
                 self.state = State.DONE
@@ -363,6 +439,8 @@ class BallCollector(Node):
             if target is not None:
                 self.get_logger().info('ball found so switching to APPROACH')
                 self.current_target = target
+                self.target_picked_up = False
+                self.pickup_attempts = 0
                 self.state = State.APPROACH
                 # stop patrol; APPROACH starts once Nav2 confirms cancel
                 if self.navigation_pending and self.nav_purpose == 'patrol':
@@ -395,12 +473,16 @@ class BallCollector(Node):
             self.send_navigation_goal(goal, 'ball')
             return
 
-        # COLLECT: call pickup service after reaching goal
+        # COLLECT: call pickup service after reaching goal (unless roller already grabbed ball)
+        if self.state == State.COLLECT and self.target_picked_up:
+            self.get_logger().info('roller already grabbed ball so switching to STORE')
+            self.state = State.STORE
         if self.state == State.COLLECT and not self.pickup_pending:
             if not self.pickup_client.wait_for_service(timeout_sec = 0.1):
                 self.get_logger().warning('waiting for /robot/pickup service', throttle_duration_sec = 5.0)
                 return
             self.pickup_pending = True
+            self.pickup_attempts += 1
             future = self.pickup_client.call_async(Trigger.Request())
             future.add_done_callback(self.on_pickup_result)
 

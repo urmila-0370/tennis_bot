@@ -6,7 +6,11 @@ ball_collector:
     approach_distance: 0.0
     bin_capacity: 30
     ball_match_distance: 0.4
-    collected_ignore_distance: 1.0
+    # although ball_pickup removes ball, ball_tracker might leave last coordinate
+    # so ignore sighting of ball mad close
+    collected_ignore_distance: 0.6
+    roller_match_distance: 0.8
+    pickup_retries: 3
     patrol_waypoints: [
       # this side of the net
       -1.0, -6.0,   -1.0,  6.0,

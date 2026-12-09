@@ -18,8 +18,7 @@ def generate_launch_description():
     config_dir = os.path.join(get_package_share_directory('tennis_bot_navigation'), 'config')
     config = os.path.join(config_dir, 'nav2_params.yaml')
     collector_config = os.path.join(config_dir, 'collector_params.yaml')
-    # switches for the fake nodes
-    use_fake_pickup = LaunchConfiguration('use_fake_pickup')
+    # switch for the fake storage node
     use_fake_storage = LaunchConfiguration('use_fake_storage')
     # start nav2 with the tennis bot settings
     nav2 = IncludeLaunchDescription(
@@ -45,13 +44,6 @@ def generate_launch_description():
         output = 'screen',
         parameters = [collector_config],
     )
-    fake_pickup_server = Node(  # placeholder until the sim's ball_pickup runs in the launch
-        package = 'tennis_bot_navigation',
-        executable = 'fake_pickup_server',
-        output = 'screen',
-        parameters = [{'use_sim_time' : True}],
-        condition = IfCondition(use_fake_pickup),
-    )
     fake_storage_server = Node(  # placeholder until Gazebo bin behavior provides this service
         package = 'tennis_bot_navigation',
         executable = 'fake_storage_server',
@@ -61,8 +53,7 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        DeclareLaunchArgument('use_fake_pickup', default_value = 'true'),
         DeclareLaunchArgument('use_fake_storage', default_value = 'true'),
         nav2, ball_tracker, ball_collector,
-        fake_pickup_server, fake_storage_server,
+        fake_storage_server,
     ])
