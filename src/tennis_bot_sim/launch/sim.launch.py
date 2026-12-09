@@ -100,6 +100,14 @@ def generate_launch_description():
         output='screen'
     )
 
+    # dynamically spawns in random balls on court
+    ball_spawner = Node(
+        package='tennis_bot_sim',
+        executable='ball_spawner',
+        parameters=[{'use_sim_time': True}],
+        output='screen'
+    )
+
     # Removes balls in front of the robot and provides /robot/pickup
     ball_pickup = Node(
         package='tennis_bot_sim',
@@ -114,5 +122,6 @@ def generate_launch_description():
         spawn_robot,
         bridge,
         service_bridge,
+        ball_spawner,
         ball_pickup
     ])
