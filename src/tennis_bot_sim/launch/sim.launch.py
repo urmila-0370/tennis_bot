@@ -100,10 +100,19 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Removes balls in front of the robot and provides /robot/pickup
+    ball_pickup = Node(
+        package='tennis_bot_sim',
+        executable='ball_pickup',
+        parameters=[{'use_sim_time': True}],
+        output='screen'
+    )
+
     return LaunchDescription([
         gz_sim,
         robot_state_publisher,
         spawn_robot,
         bridge,
-        service_bridge
+        service_bridge,
+        ball_pickup
     ])

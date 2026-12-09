@@ -1,16 +1,38 @@
-# settings for ball_collector amd ball_tracker. OWNER: Tasneem.
+# Settings for ball_collector and ball_tracker. OWNER: Tasneem.
+#
+# Where the numbers come from:
+#   tennis_bot_sim/launch/sim.launch.py      robot spawns at world (-6, 0) facing +x
+#   tennis_bot_sim/worlds/tennis_court.sdf   fenced area world x -15..15, y -7.5..7.5,
+#                                            net along world x = 0, net posts at y = +-5.6,
+#                                            balls at world (2, 1), (4, -2), (-3, 2)
+#   tennis_bot_sim/urdf/tennis_bot.urdf.xacro camera 0.23 m ahead, 0.25 m up, 60 deg FOV,
+#                                            640x480; basket 0.30 x 0.32 x 0.22 m,
+#                                            0.38 m behind base_link
+#   tennis_bot_sim/tennis_bot_sim/ball_pickup.py  /robot/pickup service + automatic roller:
+#                                            removes balls 0.25 m behind to 0.5 m ahead of
+#                                            base_link, 0.2 m to each side
+#   tennis_bot_sim/tennis_bot_sim/ball_spawner.py  extra balls at random spots, 1 m from the fence
+#   tennis_bot_vision/tennis_bot_vision/detection.py  ball diameter 0.067 m, min radius 4 px
+#
+# SLAM starts the map where the robot spawns, so map x = world x + 6, map y = world y.
+# If the spawn point in sim.launch.py changes, shift every x below by the same amount.
 
 ball_collector:
   ros__parameters:
     use_sim_time: true
-    approach_distance: 0.0
+    approach_distance: 0.3
     bin_capacity: 30
     ball_match_distance: 0.4
-    collected_ignore_distance: 1.0
+    collected_ignore_distance: 0.6
+    roller_match_distance: 0.8
+    pickup_retries: 3
+    target_update_distance: 1.0
+    # if ball's position moves this much while driving to it re-aim straight at it
+    retarget_distance: 0.3
     patrol_waypoints: [
       # this side of the net
-      -1.0, -6.0,   -1.0,  6.0,
-      -5.5,  6.0,   -5.5, -6.0,
+      -5.5, -6.0,   -5.5,  6.0,
+      -1.0,  6.0,   -1.0, -6.0,
        3.5, -6.0,    3.5,  6.0,
       # around the net post
        4.8,  6.55,   7.2,  6.55,
@@ -27,6 +49,7 @@ ball_tracker:
     # vision stamps points with camera_link but fills them in optical order
     # (z forward) - changet to false if the camera gets a proper camera_optical_frame
     detections_in_optical_convention: true
+    # fx = 320 / tan(30 deg) = 554 px; a 4 px radius ball is 554 * 0.067 / 8 = 4.6 m away
     max_detection_range: 5.0
     ball_height: 0.0335         # m; ball radius, so its center height on the ground
     max_height_error: 0.3       # m; ignore "balls" floating in the air

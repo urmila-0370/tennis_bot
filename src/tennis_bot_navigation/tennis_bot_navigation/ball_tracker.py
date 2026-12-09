@@ -4,7 +4,6 @@ Subscribes: /detected_balls (geometry_msgs/PointStamped, from tennis_bot_vision)
 Publishes:  /tennis_balls   (geometry_msgs/PoseArray, map frame), as in docs/interfaces.md
 
 """
-
 import math
 
 import rclpy
@@ -17,22 +16,31 @@ from tf2_ros import Buffer, TransformException, TransformListener
 
 
 def optical_to_link(x, y, z):
-    # using typical ros body convention (x forward, y left, z up) for camera optical convention (x right, y down, z forward)
+    """Camera optical convention (x right, y down, z forward) -> ROS body convention
+    (x forward, y left, z up)."""
     return z, -x, -y
 
 
+def sighting_weight(distance):
+    """Close sightings count much more: vision guesses distance from the ball's size in
+    pixels, so the error grows with distance squared (1 px at 4 m is ~0.4 m)."""
+    return 1.0 / max(distance, 0.5) ** 2
+
+
 class Track:
-    def __init__(self, x, y, now):
+    def __init__(self, x, y, now, weight):
         self.x = x
         self.y = y
+        self.weight = weight
         self.hits = 1
         self.last_seen = now
 
-    def add(self, x, y, now):
-        # running average, so the estimate settles as the robot gets closer
+    def add(self, x, y, now, weight):
+        # weighted average, so close-up sightings pull the estimate onto the real ball
         self.hits += 1
-        self.x += (x - self.x) / self.hits
-        self.y += (y - self.y) / self.hits
+        self.weight += weight
+        self.x += (x - self.x) * weight / self.weight
+        self.y += (y - self.y) * weight / self.weight
         self.last_seen = now
 
 
@@ -72,21 +80,23 @@ class BallTracker(Node):
         x, y, z = msg.point.x, msg.point.y, msg.point.z
         if self.optical:
             x, y, z = optical_to_link(x, y, z)
-        if math.hypot(x, y) > self.max_range:
+        distance = math.hypot(x, y)
+        if distance > self.max_range:
             return
 
         point = PointStamped()
         point.header = msg.header
         point.point.x, point.point.y, point.point.z = x, y, z
         try:
-            # transform at the time the image was taken, so turning doesn't "smear" the ball
+            # transform at the time the image was taken, so turning doesn't smear the ball
             transform = self.tf_buffer.lookup_transform(
                 self.map_frame, msg.header.frame_id, Time.from_msg(msg.header.stamp),
                 timeout = Duration(seconds = 0.1))
         except TransformException:
             try:
                 # TF is a few ms behind the camera: use the latest transform instead
-                transform = self.tf_buffer.lookup_transform(self.map_frame, msg.header.frame_id, Time())
+                transform = self.tf_buffer.lookup_transform(
+                    self.map_frame, msg.header.frame_id, Time())
             except TransformException as error:
                 self.get_logger().warning(f'no transform for detection: {error}', throttle_duration_sec = 5.0)
                 return
@@ -94,18 +104,20 @@ class BallTracker(Node):
 
         if abs(in_map.z - self.ball_height) > self.max_height_error:
             return
-        self.add_sighting(in_map.x, in_map.y, self.get_clock().now())
+        self.add_sighting(in_map.x, in_map.y, self.get_clock().now(), distance)
 
-    def add_sighting(self, x, y, now):
-        best, best_distance = None, self.match_distance
+    def add_sighting(self, x, y, now, distance):
+        # far sightings are noisier, so allow a bigger gap before calling it a new ball
+        # (0.4 m up close, 0.8 m at 4 m)
+        best, best_distance = None, self.match_distance + 0.1 * distance
         for track in self.tracks:
-            distance = math.hypot(track.x - x, track.y - y)
-            if distance < best_distance:
-                best, best_distance = track, distance
+            gap = math.hypot(track.x - x, track.y - y)
+            if gap < best_distance:
+                best, best_distance = track, gap
         if best is None:
-            self.tracks.append(Track(x, y, now))
+            self.tracks.append(Track(x, y, now, sighting_weight(distance)))
         else:
-            best.add(x, y, now)
+            best.add(x, y, now, sighting_weight(distance))
 
     def publish_balls(self):
         now = self.get_clock().now()
@@ -130,8 +142,8 @@ class BallTracker(Node):
         self.balls_pub.publish(msg)
 
 
-def main(args = None):
-    rclpy.init(args = args)
+def main(args=None):
+    rclpy.init(args=args)
     node = BallTracker()
     rclpy.spin(node)
     node.destroy_node()
