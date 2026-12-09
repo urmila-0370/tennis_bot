@@ -1,13 +1,16 @@
-"""Launch the tennis court and tennis robot. OWNER: Fabiha."""
+"""Launch the tennis court and tennis robot. OWNER: Fabiha.
+
+Also starts the ball pickup node and spawns the random balls.
+"""
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import IncludeLaunchDescription, TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, PathJoinSubstitution
+from launch.substitutions import Command
 
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -19,18 +22,10 @@ def generate_launch_description():
     ros_gz_sim = get_package_share_directory('ros_gz_sim')
 
     # Tennis court world
-    world = os.path.join(
-        sim_share,
-        'worlds',
-        'tennis_court.sdf'
-    )
+    world = os.path.join(sim_share, 'worlds', 'tennis_court.sdf')
 
     # Robot Xacro file
-    robot_xacro = os.path.join(
-        sim_share,
-        'urdf',
-        'tennis_bot.urdf.xacro'
-    )
+    robot_xacro = os.path.join(sim_share, 'urdf', 'tennis_bot.urdf.xacro')
 
     # Process Xacro into robot_description
     robot_description = ParameterValue(
@@ -41,15 +36,9 @@ def generate_launch_description():
     # Start Gazebo
     gz_sim = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(
-                ros_gz_sim,
-                'launch',
-                'gz_sim.launch.py'
-            )
+            os.path.join(ros_gz_sim, 'launch', 'gz_sim.launch.py')
         ),
-        launch_arguments={
-            'gz_args': '-r ' + world
-        }.items()
+        launch_arguments={'gz_args': '-r ' + world}.items()
     )
 
     # Publish robot description and TF
@@ -94,10 +83,31 @@ def generate_launch_description():
         executable='parameter_bridge',
         arguments=[
             '/world/tennis_court/create@ros_gz_interfaces/srv/SpawnEntity',
-            '/world/tennis_court/remove@ros_gz_interfaces/srv/DeleteEntity',
-            '/world/tennis_court/pose/info@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'
+            '/world/tennis_court/remove@ros_gz_interfaces/srv/DeleteEntity'
         ],
         output='screen'
+    )
+
+    # Picks up (removes) balls that the robot drives into, publishes /balls_collected
+    # and provides the /robot/pickup service.
+    ball_pickup = Node(
+        package='tennis_bot_sim',
+        executable='ball_pickup',
+        parameters=[{'use_sim_time': True}],
+        output='screen'
+    )
+
+    # Spawns the 5 random balls. It runs once and exits, after waiting
+    # 8 seconds so Gazebo and the service bridge are ready.
+    ball_spawner = TimerAction(
+        period=8.0,
+        actions=[
+            Node(
+                package='tennis_bot_sim',
+                executable='ball_spawner',
+                output='screen'
+            )
+        ]
     )
 
     return LaunchDescription([
@@ -105,5 +115,7 @@ def generate_launch_description():
         robot_state_publisher,
         spawn_robot,
         bridge,
-        service_bridge
+        service_bridge,
+        ball_pickup,
+        ball_spawner
     ])
