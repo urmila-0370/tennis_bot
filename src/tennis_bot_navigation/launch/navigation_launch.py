@@ -7,13 +7,19 @@ import os
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
-from launch.actions import IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
     # find the Nav2 launch file and tennis bot Nav2 settings
     nav2_share = get_package_share_directory('nav2_bringup')
-    config = os.path.join(get_package_share_directory('tennis_bot_navigation'), 'config', 'nav2_params.yaml')
+    config_dir = os.path.join(get_package_share_directory('tennis_bot_navigation'), 'config')
+    config = os.path.join(config_dir, 'nav2_params.yaml')
+    collector_config = os.path.join(config_dir, 'collector_params.yaml')
+    # switch for the fake storage node
+    use_fake_storage = LaunchConfiguration('use_fake_storage')
     # start nav2 with the tennis bot settings
     nav2 = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -24,34 +30,30 @@ def generate_launch_description():
             'use_sim_time': 'true',
         }.items(),
     )
-    # start the ball collection node and temporary fake services
+    # start the ball collection node
     ball_collector = Node(
         package = 'tennis_bot_navigation',
         executable = 'ball_collector',
         output = 'screen',
-        parameters = [{'use_sim_time' : True}],
+        parameters = [collector_config],
     )
-    # commenting out to maintain only ONE publisher when running in ternunal
-    #fake_ball_publisher = Node( # placeholder until Gazebo pickup behavior provides this service
-    #    package = 'tennis_bot_navigation',
-    #    executable = 'fake_ball_publisher',
-    #    output = 'screen',
-    #    parameters = [{'use_sim_time' : True}],
-    #)
-    fake_pickup_server = Node(  # placeholder until Gazebo pickup behavior provides this service
+    # turn vision's /detected_balls into /tennis_balls
+    ball_tracker = Node(
         package = 'tennis_bot_navigation',
-        executable = 'fake_pickup_server',
+        executable = 'ball_tracker',
         output = 'screen',
-        parameters = [{'use_sim_time' : True}],
+        parameters = [collector_config],
     )
     fake_storage_server = Node(  # placeholder until Gazebo bin behavior provides this service
         package = 'tennis_bot_navigation',
         executable = 'fake_storage_server',
         output = 'screen',
         parameters = [{'use_sim_time' : True}],
+        condition = IfCondition(use_fake_storage),
     )
 
     return LaunchDescription([
-        nav2, ball_collector, fake_pickup_server, fake_storage_server,
-        # Node(package='tennis_bot_navigation', executable='ball_collector', output='screen'),
+        DeclareLaunchArgument('use_fake_storage', default_value = 'true'),
+        nav2, ball_tracker, ball_collector,
+        fake_storage_server,
     ])
