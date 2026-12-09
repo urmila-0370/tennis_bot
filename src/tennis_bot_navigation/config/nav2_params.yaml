@@ -3,10 +3,17 @@
 amcl:
   ros__parameters:
     use_sim_time: true
-    global_frame_id: "map"
-    odom_frame_id: "odom"
     base_frame_id: "base_link"
-    scan_topic: "/scan"
+    odom_frame_id: "odom"
+    global_frame_id: "map"
+    scan_topic: scan
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    laser_min_range: 0.12
+    laser_max_range: 12.0
+    max_beams: 60
+    transform_tolerance: 1.0
+    set_initial_pose: true
+    initial_pose: {x: 0.0, y: 0.0, z: 0.0, yaw: 0.0}
 
 collision_monitor:
   ros__parameters:
@@ -47,12 +54,12 @@ docking_server:
 bt_navigator:
   ros__parameters:
     use_sim_time: true
-    enable_stamped_cmd_vel: true  # placeholder: confirm this matches Gazebo command message type
-    global_frame: map             # placeholder: match frame published by sim SLAM
-    robot_base_frame: base_link   # placeholder: match sim robot transform frame
-    odom_topic: /odom             # placeholder: match the sim odometry topic
+    enable_stamped_cmd_vel: true  # sim bridge.yaml takes /cmd_vel as TwistStamped
+    global_frame: map             # slam_toolbox map_frame
+    robot_base_frame: base_link   # slam_toolbox base_frame, diff drive child_frame_id
+    odom_topic: /odom             # diff drive odom_topic, bridged in bridge.yaml
     bt_loop_duration: 10
-    default_server_timeout: 20
+    default_server_timeout: 100   # ms; 20 was too short
     wait_for_service_timeout: 1000
     action_server_result_timeout: 900.0
     navigators: ["navigate_to_pose", "navigate_through_poses"]
@@ -67,8 +74,87 @@ bt_navigator:
 controller_server:
   ros__parameters:
     use_sim_time: true
-    enable_stamped_cmd_vel: true  # placeholder: confirm this matches Gazebo command message type
-    controller_frequency: 20.0    # placeholder: tune after running bot
+    enable_stamped_cmd_vel: true
+    controller_frequency: 20.0
+    min_x_velocity_threshold: 0.001
+    # tennis bot is planned to not move sideways yet
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.10
+      movement_time_allowance: 10.0
+
+    general_goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      stateful: true
+      xy_goal_tolerance: 0.15       # now robot should land on top of ball - might change when pickup is implemented
+      yaw_goal_tolerance: 0.25
+
+    # using Regulated Pure Pursuit bc much lighter on the CPU than MPPI
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.35             # m/s cruising speed (velocity_smoother max is 0.4)
+      lookahead_dist: 0.6
+      min_lookahead_dist: 0.3
+      max_lookahead_dist: 0.9
+      lookahead_time: 1.5
+      use_velocity_scaled_lookahead_dist: false
+      rotate_to_heading_angular_vel: 0.6  # rad/s when turning in place - more "gentle" now
+      use_rotate_to_heading: true         # turn on the spot first instead of arcing
+      rotate_to_heading_min_angle: 0.785  # 45 deg
+      allow_reversing: false              # drive forward only, so the camera looks ahead
+      max_angular_accel: 1.0              # matches velocity_smoother
+      transform_tolerance: 0.1
+      min_approach_linear_velocity: 0.05
+      approach_velocity_scaling_dist: 0.6
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 0.5
+      use_regulated_linear_velocity_scaling: true
+      use_cost_regulated_linear_velocity_scaling: false
+      regulated_linear_scaling_min_radius: 0.9
+      regulated_linear_scaling_min_speed: 0.25
+      max_robot_pose_search_dist: 10.0
+
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: true
+      enable_stamped_cmd_vel: true
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 3
+      height: 3
+      resolution: 0.05
+      footprint: "[[0.26, 0.175], [0.26, -0.175], [-0.225, -0.175], [-0.225, 0.175]]"
+      plugins: ["static_layer", "voxel_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      voxel_layer:
+        plugin: "nav2_costmap_2d::VoxelLayer"
+        enabled: true
+        publish_voxel_map: false
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        max_obstacle_height: 2.0
+        mark_threshold: 0
+        observation_sources: "scan"
+        scan:controller_server:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true  # sim bridge.yaml takes /cmd_vel as TwistStamped
+    controller_frequency: 20.0    # odom is published at 50 Hz, so 20 Hz is safe
     min_x_velocity_threshold: 0.001
     # tennis bot is planned to not move sideways yet
     min_y_velocity_threshold: 0.5
@@ -89,21 +175,20 @@ controller_server:
       xy_goal_tolerance: 0.25
       yaw_goal_tolerance: 0.25
 
-    # MPPI samples possible short-term motions nad scores their trajectories
-    # TODO: set these from tennis bot's measured drive limits before running
+    # MPPI samples possible short-term motions nad scores their trajectories - personal choice for speeds based on weight and shape of robot
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
       time_steps: 56
       model_dt: 0.05
-      batch_size: 1000
+      batch_size: 500       # fewer samples per cycle
       iteration_count: 1
-      # vx_max: <measured maximum forward speed>
-      # vx_min: <measured maximum reverse speed, as a negative value>
-      # wz_max: <measured maximum angular speed>
-      # ax_max: <measured maximum forward acceleration>
-      # ax_min: <measured maximum deceleration, as a negative value>
-      # az_max: <measured maximum angular acceleration>
+      vx_max: 0.5       # m/s forward
+      vx_min: -0.2      # m/s reverse (slow: the basket is at the back)
+      wz_max: 1.5       # rad/s turning
+      ax_max: 1.0       # m/s^2 speeding up
+      ax_min: -1.0      # m/s^2 slowing down
+      az_max: 2.0       # rad/s^2 turning acceleration
       vx_std: 0.10
       wz_std: 0.20
       prune_distance: 1.7
@@ -205,6 +290,9 @@ local_costmap:
           topic: /scan
           data_type: "LaserScan"
           marking: true
+          topic: /scan
+          data_type: "LaserScan"
+          marking: true
           clearing: true
           max_obstacle_height: 2.0
           obstacle_min_range: 0.0
@@ -214,7 +302,7 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0
-        inflation_radius: 0.45
+        inflation_radius: 0.6         # just above the footprint's corner radius (0.56 m)
       always_send_full_costmap: true
 
 global_costmap:
@@ -227,9 +315,11 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       resolution: 0.05
-      track_unknown_space: true
+      # the saved court map has grey "unknown" patches (corners SLAM never scanned) which causes failure...
+      # so treat unknown cells as free court instead until live map is used 
+      track_unknown_space: false
       footprint: "[[0.26, 0.175], [0.26, -0.175], [-0.225, -0.175], [-0.225, 0.175]]"
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "inflation_layer"]            # obstacle layer removed bc saved map - include again when live map
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: true
@@ -244,9 +334,9 @@ global_costmap:
           clearing: true
           max_obstacle_height: 2.0
           obstacle_min_range: 0.0
-          obstacle_max_range: 2.5
+          obstacle_max_range: 5.0     # lidar reaches 12 m so 5 m keeps the map clean
           raytrace_min_range: 0.0
-          raytrace_max_range: 3.0
+          raytrace_max_range: 6.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0
@@ -287,7 +377,7 @@ behavior_server:
     robot_base_frame: base_link
     transform_tolerance: 0.1
     simulate_ahead_time: 2.0
-    max_rotational_vel: 1.0
+    max_rotational_vel: 0.6             # more gentle now
     min_rotational_vel: 0.4
     rotational_acc_lim: 1.0
 
@@ -295,6 +385,13 @@ velocity_smoother:
   ros__parameters:
     use_sim_time: true
     enable_stamped_cmd_vel: true
+    smoothing_frequency: 20.0
+    feedback: "OPEN_LOOP"
+    # [x, y, theta]; limits for everything Nav2 sends to the robot - gentle 
+    max_velocity: [0.4, 0.0, 1.0]
+    min_velocity: [-0.2, 0.0, -1.0]
+    max_accel: [0.5, 0.0, 1.0]
+    max_decel: [-0.5, 0.0, -1.0]
 
 # behavior_server:
     # use "map", "odom", and "base_link" for its frames

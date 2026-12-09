@@ -1,0 +1,35 @@
+# settings for ball_collector amd ball_tracker. OWNER: Tasneem.
+
+ball_collector:
+  ros__parameters:
+    use_sim_time: true
+    approach_distance: 0.0
+    bin_capacity: 30
+    ball_match_distance: 0.4
+    collected_ignore_distance: 1.0
+    patrol_waypoints: [
+      # this side of the net
+      -1.0, -6.0,   -1.0,  6.0,
+      -5.5,  6.0,   -5.5, -6.0,
+       3.5, -6.0,    3.5,  6.0,
+      # around the net post
+       4.8,  6.55,   7.2,  6.55,
+      # other side of the net
+       8.5,  6.0,    8.5, -6.0,
+      13.0, -6.0,   13.0,  6.0,
+      17.5,  6.0,   17.5, -6.0
+    ]
+
+ball_tracker:
+  ros__parameters:
+    use_sim_time: true
+    map_frame: map
+    # vision stamps points with camera_link but fills them in optical order
+    # (z forward) - changet to false if the camera gets a proper camera_optical_frame
+    detections_in_optical_convention: true
+    max_detection_range: 5.0
+    ball_height: 0.0335         # m; ball radius, so its center height on the ground
+    max_height_error: 0.3       # m; ignore "balls" floating in the air
+    match_distance: 0.4         # m; keep equal to ball_collector ball_match_distance
+    min_hits: 3                 # sightings before a ball is published
+    forget_after: 60.0          # s; drop sightings never confirmed
