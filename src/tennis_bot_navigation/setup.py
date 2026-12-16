@@ -24,7 +24,6 @@ setup(
         'console_scripts': [
             'ball_collector = tennis_bot_navigation.ball_collector:main',
             'ball_tracker = tennis_bot_navigation.ball_tracker:main',
-            'fake_storage_server = tennis_bot_navigation.fake_storage_server:main',
         ],
     },
 )

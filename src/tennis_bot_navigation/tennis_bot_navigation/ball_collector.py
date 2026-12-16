@@ -75,6 +75,14 @@ class BallCollector(Node):
         # /robot/pickup tries before giving up on a ball
         self.declare_parameter('pickup_retries', 3)
         self.pickup_retries = self.get_parameter('pickup_retries').value
+        # tracker can move current target this far in one update (closer sightings fix far guess)
+        self.declare_parameter('target_update_distance', 1.0)
+        self.target_update_distance = self.get_parameter('target_update_distance').value
+        # re-aim ball goal if target moved this far since goal was sent
+        self.declare_parameter('retarget_distance', 0.3)
+        self.retarget_distance = self.get_parameter('retarget_distance').value
+        self.goal_target_x = None       # where target was when current ball goal was sent
+        self.goal_target_y = None
         # subscribe to ball detections
         self.create_subscription(PoseArray, '/tennis_balls', self.on_balls, 10)
         # subscribe to sim roller count
@@ -84,7 +92,7 @@ class BallCollector(Node):
         # patrol drives through all remaining waypoints in one goal, so it doesn't stop at each
         self.patrol_client = ActionClient(self, NavigateThroughPoses, 'navigate_through_poses')
         self.pickup_client = self.create_client(Trigger, '/robot/pickup')       # sim ball_pickup node
-        self.store_client = self.create_client(Trigger, '/robot/store_ball')    # fake_storage_server until sim has bin service
+        self.store_client = self.create_client(Trigger, '/robot/store_ball')    # sim ball_storage node
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 

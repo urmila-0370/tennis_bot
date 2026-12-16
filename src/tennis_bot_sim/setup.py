@@ -41,6 +41,7 @@ setup(
     entry_points={
         'console_scripts': [
             'ball_spawner = tennis_bot_sim.ball_spawner:main',
+            'ball_storage = tennis_bot_sim.ball_storage:main',
             'ball_pickup = tennis_bot_sim.ball_pickup:main',
         ],
     },

@@ -97,6 +97,14 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Puts a ball in the robot's basket for every ball picked up
+    ball_storage = Node(
+        package='tennis_bot_sim',
+        executable='ball_storage',
+        parameters=[{'use_sim_time': True}],
+        output='screen'
+    )
+
     # Spawns the 5 random balls. It runs once and exits, after waiting
     # 8 seconds so Gazebo and the service bridge are ready.
     ball_spawner = TimerAction(
@@ -117,5 +125,6 @@ def generate_launch_description():
         bridge,
         service_bridge,
         ball_pickup,
+        ball_storage,
         ball_spawner
     ])
