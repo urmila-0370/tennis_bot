@@ -1,19 +1,128 @@
 # OWNER: Tasneem. 
 # Nav2 settings for the tennis bot (ROS 2 Jazzy) - anything not listed uses Nav2's default
 #### referenced from: https://github.com/turtlebot/turtlebot4/blob/jazzy/turtlebot4_navigation/config/nav2.yaml
-amcl:
+# map and map -> odom come from slam_toolbox (live map), so no amcl or map_server
+bt_navigator:
   ros__parameters:
     use_sim_time: true
-    base_frame_id: "base_link"
-    odom_frame_id: "odom"
-    global_frame_id: "map"
-    scan_topic: scan
-    robot_model_type: "nav2_amcl::DifferentialMotionModel"
-    laser_max_range: 12.0
-    # robot spawns at the saved map's origin
-    set_initial_pose: true
-    initial_pose: {x: 0.0, y: 0.0, z: 0.0, yaw: 0.0}
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odom
+    default_server_timeout: 100   # ms; 20 was too short
 
+controller_server:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true  # sim bridge.yaml takes /cmd_vel as TwistStamped
+    controller_frequency: 20.0
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+
+    general_goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.15     # robot drives onto the ball
+      yaw_goal_tolerance: 0.25
+
+    # Regulated Pure Pursuit: much lighter on the CPU than MPPI
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.8     # m/s cruising speed (keep below velocity_smoother max)
+      lookahead_dist: 0.8
+      max_lookahead_dist: 1.5
+      use_rotate_to_heading: true # turn on the spot first instead of arcing
+      allow_reversing: false      # drive forward only, so the camera looks ahead
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: true
+      update_frequency: 5.0
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 4
+      height: 4
+      resolution: 0.05
+      footprint: "[[0.26, 0.175], [0.26, -0.175], [-0.53, -0.175], [-0.53, 0.175]]"   # chassis + basket
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        observation_sources: "scan"
+        scan:
+          topic: /scan
+          data_type: "LaserScan"
+          marking: true
+          clearing: true
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.4     # small enough that the 1.9 m gap beside the net post stays open
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: true
+      global_frame: map
+      robot_base_frame: base_link
+      resolution: 0.05
+      # live map only grows as the lidar sees more, so use a window around the robot
+      # big enough to reach the far baseline from anywhere on the court
+      rolling_window: true
+      width: 60
+      height: 60
+      # far side stays "unknown" until the robot crosses (net blocks the lidar), so treat it as free court
+      track_unknown_space: false
+      footprint: "[[0.26, 0.175], [0.26, -0.175], [-0.53, -0.175], [-0.53, 0.175]]"
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        observation_sources: "scan"
+        scan:
+          topic: /scan
+          data_type: "LaserScan"
+          marking: true
+          clearing: true
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.4     # small enough that the 1.9 m gap beside the net post stays open
+
+planner_server:
+  ros__parameters:
+    use_sim_time: true
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_smac_planner::SmacPlanner2D"
+      tolerance: 1.0
+      allow_unknown: true
+      max_planning_time: 2.0
+
+behavior_server:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true
+    global_frame: map
+    local_frame: odom
+    robot_base_frame: base_link
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true
+    # [x, y, theta]; Nav2's default max is only 0.5 m/s, so raise it
+    max_velocity: [0.9, 0.0, 2.0]
+    min_velocity: [-0.3, 0.0, -2.0]
+
+# collision_monitor and docking_server are started by Nav2's navigation_launch.py,
+# so they need these settings to start, even though the tennis bot doesn't use docking.
 collision_monitor:
   ros__parameters:
     use_sim_time: true
@@ -39,109 +148,3 @@ docking_server:
     dock_plugins: ["simple_charging_dock"]
     simple_charging_dock:
       plugin: "opennav_docking::SimpleChargingDock"
-
-bt_navigator:
-  ros__parameters:
-    use_sim_time: true
-    global_frame: map             # slam_toolbox map_frame
-    robot_base_frame: base_link   # slam_toolbox base_frame, diff drive child_frame_id
-    odom_topic: /odom             # diff drive odom_topic, bridged in bridge.yaml
-    default_server_timeout: 100   # ms; 20 was too short
-
-controller_server:
-  ros__parameters:
-    use_sim_time: true
-    enable_stamped_cmd_vel: true  # uses TwistStamped
-    controller_frequency: 20.0
-    progress_checker_plugins: ["progress_checker"]
-    goal_checker_plugins: ["general_goal_checker"]
-    controller_plugins: ["FollowPath"]
-
-    progress_checker:
-      plugin: "nav2_controller::SimpleProgressChecker"
-
-    general_goal_checker:
-      plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.15       # robot should drive on top of ball 
-      yaw_goal_tolerance: 0.25
-
-    # using Regulated Pure Pursuit bc much lighter on the CPU than MPPI
-    FollowPath:
-      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 1.0             # m/s cruising speed (below velocity_smoother max)
-      lookahead_dist: 1.0
-      max_lookahead_dist: 2.0
-      use_rotate_to_heading: true         # turn on the spot first instead of arcing
-      allow_reversing: false              # drive forward only, so the camera looks ahead
-
-local_costmap:
-  local_costmap:
-    ros__parameters:
-      use_sim_time: true
-      update_frequency: 5.0
-      global_frame: odom
-      robot_base_frame: base_link
-      rolling_window: true
-      width: 5
-      height: 5
-      resolution: 0.05
-      footprint: "[[0.26, 0.175], [0.26, -0.175], [-0.53, -0.175], [-0.53, 0.175]]"   # chassis + basket
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
-      static_layer:
-        plugin: "nav2_costmap_2d::StaticLayer"
-        map_subscribe_transient_local: true
-      obstacle_layer:
-        plugin: "nav2_costmap_2d::ObstacleLayer"
-        observation_sources: "scan"
-        scan:
-          topic: /scan
-          data_type: "LaserScan"
-          marking: true
-          clearing: true
-      inflation_layer:
-        plugin: "nav2_costmap_2d::InflationLayer"
-        inflation_radius: 0.6     # just above the footprint's corner radius (0.56 m)
-
-global_costmap:
-  global_costmap:
-    ros__parameters:
-      use_sim_time: true
-      global_frame: map
-      robot_base_frame: base_link
-      resolution: 0.05
-      # the saved court map has grey "unknown" patches (corners SLAM never scanned) which causes failure...
-      # so treat unknown cells as free court instead until live map is used 
-      track_unknown_space: false
-      footprint: "[[0.26, 0.175], [0.26, -0.175], [-0.53, -0.175], [-0.53, 0.175]]"
-      plugins: ["static_layer", "inflation_layer"]            # obstacle layer removed bc saved map - include again when live map
-      static_layer:
-        plugin: "nav2_costmap_2d::StaticLayer"
-        map_subscribe_transient_local: true
-      inflation_layer:
-        plugin: "nav2_costmap_2d::InflationLayer"
-        inflation_radius: 0.6         # increased so basket doesnt run into fence/net
-
-planner_server:
-  ros__parameters:
-    use_sim_time: true
-    planner_plugins: ["GridBased"]
-    GridBased:
-      plugin: "nav2_navfn_planner::NavfnPlanner"
-      tolerance: 0.5
-      allow_unknown: true
-
-behavior_server:
-  ros__parameters:
-    use_sim_time: true
-    enable_stamped_cmd_vel: true
-    global_frame: map
-    local_frame: odom
-    robot_base_frame: base_link
-
-velocity_smoother:
-  ros__parameters:
-    use_sim_time: true
-    enable_stamped_cmd_vel: true
-    # [x, y, theta]; limits for everything Nav2 sends to the robot - gentle 
-    max_velocity: [1.3, 0.0, 2.5]
-    min_velocity: [-0.3, 0.0, -2.0]

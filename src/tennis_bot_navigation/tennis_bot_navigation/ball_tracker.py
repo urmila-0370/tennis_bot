@@ -29,10 +29,11 @@ class Track:
         self.last_seen = now
 
     def add(self, x, y, now):
-        # running average, so the estimate settles as the robot gets closer
+        # running average, but newer sightings (taken closer) always count at least 30%
         self.hits += 1
-        self.x += (x - self.x) / self.hits
-        self.y += (y - self.y) / self.hits
+        weight = max(1.0 / self.hits, 0.3)
+        self.x += (x - self.x) * weight
+        self.y += (y - self.y) * weight
         self.last_seen = now
 
 
@@ -44,9 +45,8 @@ class BallTracker(Node):
         # vision publishes the point in optical convention but stamps it with camera_link,
         # which uses body convention - set to false once the camera gets a real optical frame.
         self.declare_parameter('detections_in_optical_convention', True)
-        self.declare_parameter('max_detection_range', 5.0)   # m, size-based distance is poor beyond this
+        self.declare_parameter('max_detection_range', 5.0)   # m, ignore balls farther than this (too few pixels to be sure)
         self.declare_parameter('ball_height', 0.0335)        # m, ball center above the ground
-        self.declare_parameter('max_height_error', 0.3)      # m, reject "balls" floating in the air
         self.declare_parameter('match_distance', 0.4)        # m, same ball if closer than this
         self.declare_parameter('min_hits', 3)                # sightings before a ball is published
         self.declare_parameter('forget_after', 60.0)         # s, drop unconfirmed tracks not seen since
@@ -55,7 +55,6 @@ class BallTracker(Node):
         self.optical = self.get_parameter('detections_in_optical_convention').value
         self.max_range = self.get_parameter('max_detection_range').value
         self.ball_height = self.get_parameter('ball_height').value
-        self.max_height_error = self.get_parameter('max_height_error').value
         self.match_distance = self.get_parameter('match_distance').value
         self.min_hits = self.get_parameter('min_hits').value
         self.forget_after = self.get_parameter('forget_after').value
@@ -69,11 +68,11 @@ class BallTracker(Node):
         self.create_timer(0.5, self.publish_balls)
 
     def on_detection(self, msg):
+        # vision's distance (from ball size) is too noisy, so only its direction is used:
+        # follow that direction from the camera until it hits the ground at ball height
         x, y, z = msg.point.x, msg.point.y, msg.point.z
         if self.optical:
             x, y, z = optical_to_link(x, y, z)
-        if math.hypot(x, y) > self.max_range:
-            return
 
         point = PointStamped()
         point.header = msg.header
@@ -92,9 +91,21 @@ class BallTracker(Node):
                 return
         in_map = do_transform_point(point, transform).point
 
-        if abs(in_map.z - self.ball_height) > self.max_height_error:
+        # camera position in map, and direction from camera to detection
+        camera = transform.transform.translation
+        ray_x = in_map.x - camera.x
+        ray_y = in_map.y - camera.y
+        ray_z = in_map.z - camera.z
+        if ray_z > -1e-3:
+            return      # looking level or up, so it can't be a ball on the ground
+
+        # how far along the ray the ground (at ball height) is
+        scale = (self.ball_height - camera.z) / ray_z
+        ball_x = camera.x + scale * ray_x
+        ball_y = camera.y + scale * ray_y
+        if math.hypot(ball_x - camera.x, ball_y - camera.y) > self.max_range:
             return
-        self.add_sighting(in_map.x, in_map.y, self.get_clock().now())
+        self.add_sighting(ball_x, ball_y, self.get_clock().now())
 
     def add_sighting(self, x, y, now):
         best, best_distance = None, self.match_distance
