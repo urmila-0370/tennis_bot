@@ -7,6 +7,7 @@ from pathlib import Path
 
 import rclpy
 from rclpy.node import Node
+import re
 
 from ament_index_python.packages import get_package_share_directory
 from ros_gz_interfaces.srv import SpawnEntity
@@ -125,6 +126,14 @@ def load_ball_model():
     with open(model_path, 'r', encoding='utf-8') as file:
         return file.read()
 
+# MAKE COURT BALLS STATIONARY
+
+def make_court_ball(ball_sdf):
+    """Make a ball that stays where it was spawned."""
+
+    ball_sdf = re.sub(r'<collision.*?</collision>', '', ball_sdf, flags=re.S)
+    ball_sdf = re.sub(r'(<model[^>]*>)', r'\1\n    <static>true</static>', ball_sdf, count=1)
+    return ball_sdf
 
 # BALL SPAWNER NODE
 
@@ -178,7 +187,7 @@ class BallSpawner(Node):
             'Connected to Gazebo create service.'
         )
 
-        self.ball_sdf = load_ball_model()
+        self.ball_sdf = make_court_ball(load_ball_model())
 
         self.balls = generate_ball_positions(ball_count)
 

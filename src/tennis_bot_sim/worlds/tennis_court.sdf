@@ -223,6 +223,7 @@
 
 
     <model name="tennis_ball_1">
+      <static>true</static>
       <pose>2 1 0.0335 0 0 0</pose>
 
       <link name="ball_link">
@@ -234,12 +235,6 @@
             <izz>0.000026</izz>
           </inertia>
         </inertial>
-
-        <collision name="collision">
-          <geometry>
-            <sphere><radius>0.0335</radius></sphere>
-          </geometry>
-        </collision>
 
         <visual name="visual">
           <geometry>
@@ -257,6 +252,7 @@
     <!-- 7. TENNIS BALL 2               -->
     
     <model name="tennis_ball_2">
+      <static>true</static>
       <pose>4 -2 0.0335 0 0 0</pose>
 
       <link name="ball_link">
@@ -268,12 +264,6 @@
             <izz>0.000026</izz>
           </inertia>
         </inertial>
-
-        <collision name="collision">
-          <geometry>
-            <sphere><radius>0.0335</radius></sphere>
-          </geometry>
-        </collision>
 
         <visual name="visual">
           <geometry>
@@ -292,6 +282,7 @@
     
 
     <model name="tennis_ball_3">
+      <static>true</static>
       <pose>-3 2 0.0335 0 0 0</pose>
 
       <link name="ball_link">
@@ -303,12 +294,6 @@
             <izz>0.000026</izz>
           </inertia>
         </inertial>
-
-        <collision name="collision">
-          <geometry>
-            <sphere><radius>0.0335</radius></sphere>
-          </geometry>
-        </collision>
 
         <visual name="visual">
           <geometry>

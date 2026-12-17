@@ -3,7 +3,6 @@
 ball_collector:
   ros__parameters:
     use_sim_time: true
-    approach_distance: 0.0
     bin_capacity: 30
     ball_match_distance: 0.4
     # although ball_pickup removes ball, ball_tracker might leave last coordinate
