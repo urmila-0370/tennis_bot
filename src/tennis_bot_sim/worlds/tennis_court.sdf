@@ -6,6 +6,7 @@
     
     <!-- 1. GAZEBO SYSTEMS              -->
     
+    
     <plugin filename="gz-sim-physics-system"
             name="gz::sim::systems::Physics"/>
 
@@ -219,6 +220,7 @@
       </link>
     </model>
 
+
     <!-- 6. TENNIS BALL 1               -->
 
 
@@ -251,6 +253,7 @@
     
     <!-- 7. TENNIS BALL 2               -->
     
+
     <model name="tennis_ball_2">
       <static>true</static>
       <pose>4 -2 0.0335 0 0 0</pose>
@@ -306,7 +309,10 @@
         </visual>
       </link>
     </model>
+
+
     <!-- 9. WALLS AROUND THE COURT (so the LiDAR has something to map) -->
+
 
     <model name="court_walls">
       <static>true</static>

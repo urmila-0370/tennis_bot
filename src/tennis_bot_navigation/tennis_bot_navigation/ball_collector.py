@@ -32,7 +32,7 @@ class BallCollector(Node):
     def __init__(self):
         super().__init__('ball_collector')
 
-        # initialize state and ball tracking
+        # state and ball tracking
         self.state = State.SEARCH
         self.known_balls = []
         self.collected_balls = []
@@ -41,75 +41,65 @@ class BallCollector(Node):
         self.navigation_pending = False
         self.pickup_pending = False
         self.store_pending = False
-        self.nav_goal_handle = None     # current Nav2 goal, so it can be cancelled
-        self.nav_purpose = None         # 'patrol', 'spin' or 'ball': what current Nav2 goal is for
-        self.gave_up = False            # cancelled because Nav2 kept running recoveries
-        self.target_picked_up = False   # roller already grabbed current target
-        self.pickup_attempts = 0        # /robot/pickup calls for current target
-        # balls in bin = sim's /balls_collected count, so each ball is counted once
-        self.bin_count = 0
+        self.nav_goal_handle = None
+        self.nav_purpose = None         # 'patrol', 'spin' or 'ball'
+        self.gave_up = False
+        self.target_picked_up = False
+        self.pickup_attempts = 0
+        self.bin_count = 0              # from /balls_collected
 
-        # all of these are set in config/collector_params.yaml
-        # set number of balls bin can hold
+        # parameters (set in config/collector_params.yaml)
         self.declare_parameter('bin_capacity', 30)
         self.bin_capacity = self.get_parameter('bin_capacity').value
-        # two ball positions closer than this are same ball
         self.declare_parameter('ball_match_distance', 0.4)
         self.ball_match_distance = self.get_parameter('ball_match_distance').value
-        # ignore sightings this close to a collected ball (tracker keeps publishing it for a while)
         self.declare_parameter('collected_ignore_distance', 0.6)
         self.collected_ignore_distance = self.get_parameter('collected_ignore_distance').value
-        # how close current target must be when roller count goes up to count as that ball
         self.declare_parameter('roller_match_distance', 0.8)
         self.roller_match_distance = self.get_parameter('roller_match_distance').value
-        # /robot/pickup tries before giving up on a ball
         self.declare_parameter('pickup_retries', 3)
         self.pickup_retries = self.get_parameter('pickup_retries').value
-        # patrol route in map frame as flat list [x1, y1, x2, y2, ...]
+        # patrol route as flat list [x1, y1, x2, y2, ...]
         self.declare_parameter('patrol_waypoints', [0.0, 0.0])
         flat = self.get_parameter('patrol_waypoints').value
         if len(flat) % 2 != 0:
             raise ValueError('patrol_waypoints must contain x, y pairs')
         self.patrol_waypoints = [(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)]
-        self.patrol_index = 0           # first waypoint not reached yet
-        self.patrol_phase = 'drive'     # 'drive' to waypoint, then 'spin' there to look around
-        self.force_start = None         # time straight-line drive started, None when not forcing
-        # if Nav2 can't reach a waypoint this close (e.g. through net gap), drive straight to it
+        self.patrol_index = 0
+        self.patrol_phase = 'drive'     # 'drive' to waypoint, then 'spin'
+        self.force_start = None         # set while driving straight
         self.declare_parameter('force_distance', 4.0)
         self.force_distance = self.get_parameter('force_distance').value
-        # give up on straight-line drive after this many seconds
         self.declare_parameter('force_timeout', 15.0)
         self.force_timeout = self.get_parameter('force_timeout').value
-        # recovery moves (clear, spin, wait, back up) allowed before giving up on a goal
         self.declare_parameter('max_recoveries', 2)
         self.max_recoveries = self.get_parameter('max_recoveries').value
 
-        # subscribe to ball detections and sim roller count
+        # subscriptions, Nav2 action clients, publisher and service clients
         self.create_subscription(PoseArray, '/tennis_balls', self.on_balls, 10)
         self.create_subscription(Int32, '/balls_collected', self.on_collected_count, 10)
-        # create Nav2 action clients and pickup + storage service clients
         self.nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')
-        # spin in place at each waypoint so camera and lidar see all around
         self.spin_client = ActionClient(self, Spin, 'spin')
-        # straight-line drive when Nav2 can't plan (same TwistStamped as Nav2 sends)
         self.cmd_pub = self.create_publisher(TwistStamped, 'cmd_vel_nav', 10)
-        self.pickup_client = self.create_client(Trigger, '/robot/pickup')       # sim ball_pickup node
-        self.store_client = self.create_client(Trigger, '/robot/store_ball')    # sim ball_storage node
+        self.pickup_client = self.create_client(Trigger, '/robot/pickup')
+        self.store_client = self.create_client(Trigger, '/robot/store_ball')
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
-        # run step 5 times a second, so there is no idle gap between goals
+        # run step 5 times a second
         self.create_timer(0.2, self.step)
 
 
     ### helper functions w on_balls
     def distance_between(self, ball_a, ball_b):
-        # straight-line distance in meters between two ball positions
+        """Straight-line distance in meters between two ball positions."""
+
         return math.hypot(ball_a.position.x - ball_b.position.x,
                           ball_a.position.y - ball_b.position.y)
 
     def find_matching_ball(self, new_ball, balls, match_distance = None):
-        # find ball within match_distance (default ball_match_distance) of new detection
+        """Find ball within match_distance (default ball_match_distance) of new detection."""
+        
         if match_distance is None:
             match_distance = self.ball_match_distance
         for ball in balls:
@@ -118,8 +108,7 @@ class BallCollector(Node):
         return None
 
     def on_balls(self, msg):
-        # add new balls to self.known_balls, ignoring ones already known about
-        # (ball_tracker republishes every ball it has confirmed) and ones already collected.
+        """Add newly seen balls to known_balls, skipping ones already known, collected, or failed."""
 
         # ball poses must use map frame, like Nav2 goals
         if msg.header.frame_id and msg.header.frame_id != 'map':
@@ -139,7 +128,8 @@ class BallCollector(Node):
                 self.known_balls.append(ball)
 
     def on_collected_count(self, msg):
-        # sim roller removed ball(s) from Gazebo; count only goes up
+        """Update bin count when sim roller removes ball(s), and work out which ball it was."""
+
         if msg.data <= self.bin_count:
             return
         self.bin_count = msg.data
@@ -149,7 +139,7 @@ class BallCollector(Node):
             return
         robot_x, robot_y, robot_yaw = robot
 
-        # roller grabbed ball we were driving to, so stop driving and store it
+        # roller grabbed ball driving to, so stop driving and store it
         if (self.state in (State.APPROACH, State.COLLECT)
                 and self.current_target is not None
                 and math.hypot(self.current_target.position.x - robot_x,
@@ -161,23 +151,22 @@ class BallCollector(Node):
                 self.state = State.STORE
             return
 
-        # roller drove over some other ball (e.g. while patrolling): remember spot a bit
-        # ahead of base_link (where roller is) as collected
-        ahead = self.make_ball_pose(robot_x + 0.25 * math.cos(robot_yaw),
-                                    robot_y + 0.25 * math.sin(robot_yaw))
+        # roller drove over some other ball while patrolling: remember spot a bit before base_link
+        ahead = self.make_ball_pose(robot_x + 0.25 * math.cos(robot_yaw), robot_y + 0.25 * math.sin(robot_yaw))
         self.mark_collected(ahead)
-
 
     ### helper functions w step()
     def make_ball_pose(self, x, y):
-        # ball position as a Pose, same as the ones in /tennis_balls
+        """Ball position as a Pose, same as the ones in /tennis_balls."""
+
         ball = Pose()
         ball.position.x = x
         ball.position.y = y
         return ball
 
     def mark_collected(self, ball):
-        # remember collected ball and forget known balls at the same spot
+        """Remember collected ball and forget known balls at the same spot."""
+
         self.collected_balls.append(ball)
         self.known_balls = [
             known for known in self.known_balls
@@ -186,7 +175,8 @@ class BallCollector(Node):
         ]
 
     def get_robot_pose(self):
-        # robot's x, y, and yaw in map frame, or None if TF isn't ready yet
+        """Robot's x, y, and yaw in map frame, or None if TF isn't ready yet."""
+
         if not self.tf_buffer.can_transform('map', 'base_link', Time()):
             self.get_logger().warning('waiting for map to base_link transform', throttle_duration_sec = 5.0)
             return None
@@ -199,7 +189,8 @@ class BallCollector(Node):
         return math.hypot(ball.position.x - robot[0], ball.position.y - robot[1])
 
     def choose_next_target(self):
-        # closest known ball that is not collected or failed, or None
+        """Closest known ball that is not collected or failed, or None."""
+
         robot = self.get_robot_pose()
         if robot is None:
             return None
@@ -213,7 +204,8 @@ class BallCollector(Node):
         return min(available_balls, key = lambda ball: self.distance_to_robot(ball, robot))
 
     def make_goal(self, x, y, yaw):
-        # build Nav2 goal in map frame facing yaw
+        """Build Nav2 goal in map frame facing yaw."""
+
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
         goal.pose.header.frame_id = 'map'
@@ -225,7 +217,8 @@ class BallCollector(Node):
         return goal
 
     def retarget_if_closer_ball(self):
-        # while driving to a ball, switch if a clearly closer ball is now known
+        """While driving to a ball, switch if a clearly closer ball is now known."""
+
         if self.state != State.APPROACH or self.nav_purpose != 'ball' or self.nav_goal_handle is None:
             return
         robot = self.get_robot_pose()
@@ -241,7 +234,8 @@ class BallCollector(Node):
             self.cancel_navigation_goal()
 
     def make_approach_goal(self, target):
-        # drive onto ball, facing it (direction robot is driving in, so it doesn't turn on top of ball)
+        """Drive onto ball, facing direction robot is driving in."""
+
         robot = self.get_robot_pose()
         if robot is None:
             return None
@@ -249,7 +243,8 @@ class BallCollector(Node):
         return self.make_goal(target.position.x, target.position.y, yaw)
 
     def make_patrol_goal(self):
-        # next waypoint only, facing direction of travel; short goals are easy to plan on a live map
+        """Next waypoint only, facing direction of travel."""
+
         robot = self.get_robot_pose()
         if robot is None:
             return None
@@ -258,7 +253,8 @@ class BallCollector(Node):
         return self.make_goal(waypoint_x, waypoint_y, yaw)
 
     def make_spin_goal(self):
-        # one full turn on the spot
+        """One full turn on the spot."""
+
         goal = Spin.Goal()
         goal.target_yaw = 2.0 * math.pi
         goal.time_allowance.sec = 20
@@ -268,12 +264,14 @@ class BallCollector(Node):
         self.check_recoveries(feedback_msg.feedback)
 
     def start_force_drive(self):
-        # Nav2 couldn't reach a nearby waypoint (usually net gap on unmapped side), so drive straight
+        """Nav2 couldn't reach nearby waypoint so drive straight."""
+
         self.get_logger().warning('Nav2 could not plan to nearby waypoint so driving straight to it')
         self.force_start = self.get_clock().now()
 
     def force_drive(self):
-        # turn toward current waypoint, then drive at it; stop when close or out of time
+        """Turn toward current waypoint then drive at it - stop when close or out of time."""
+
         robot = self.get_robot_pose()
         if robot is None:
             return
@@ -298,14 +296,16 @@ class BallCollector(Node):
         self.cmd_pub.publish(cmd)
 
     def check_recoveries(self, feedback):
-        # stop waiting once Nav2 has tried max_recoveries recovery moves
+        """Stop waiting once Nav2 has tried max_recoveries recovery moves."""
+
         if feedback.number_of_recoveries >= self.max_recoveries and not self.gave_up:
             self.get_logger().warning(f'Nav2 tried {feedback.number_of_recoveries} recoveries so giving up on this goal')
             self.gave_up = True
             self.cancel_navigation_goal()
 
     def give_up_on_target(self, reason):
-        # record failed target so its not chosen again, and go back to searching
+        """Record failed target so its not chosen again and go back to searching."""
+
         if self.current_target is not None and self.find_matching_ball(self.current_target, self.failed_balls) is None:
             self.failed_balls.append(self.current_target)
         self.get_logger().warning(f'{reason} so returning to SEARCH')
@@ -313,7 +313,8 @@ class BallCollector(Node):
         self.state = State.SEARCH
 
     def send_navigation_goal(self, goal, purpose):
-        # send goal to Nav2 and remember whether it is patrol, spin or ball goal
+        """Send goal to Nav2 and remember whether it is patrol, spin or ball goal."""
+
         self.navigation_pending = True
         self.nav_purpose = purpose
         self.gave_up = False
@@ -325,12 +326,14 @@ class BallCollector(Node):
         future.add_done_callback(self.on_navigation_goal_response)
 
     def cancel_navigation_goal(self):
-        # navigation_pending stays True until Nav2 reports goal as cancelled
+        """Navigation_pending stays True until Nav2 reports goal as cancelled."""
+
         if self.nav_goal_handle is not None:
             self.nav_goal_handle.cancel_goal_async()
 
     def on_navigation_goal_response(self, future):
-        # check whether Nav2 accepted goal
+        """Check whether Nav2 accepted goal."""
+
         goal_handle = future.result()
         if not goal_handle.accepted:
             # usually Nav2 is not active yet, so the next step sends the same goal again
@@ -341,11 +344,11 @@ class BallCollector(Node):
         # ball was found while this patrol or spin goal was being accepted, so cancel now
         if self.nav_purpose in ('patrol', 'spin') and self.state != State.SEARCH:
             self.cancel_navigation_goal()
-        # wait for Nav2 to finish moving to goal
         goal_handle.get_result_async().add_done_callback(self.on_navigation_result)
 
-    ### navigation result callback
     def on_navigation_result(self, future):
+        """Navigation result callback."""
+
         self.navigation_pending = False
         self.nav_goal_handle = None
         status = future.result().status
@@ -353,14 +356,14 @@ class BallCollector(Node):
         if self.gave_up and status == GoalStatus.STATUS_CANCELED:
             status = GoalStatus.STATUS_ABORTED
 
-        # spin finished (or failed): this lookout is done. Cancelled to chase ball: come back later
+        # spin finished/failed: this lookout is done - come back later if seen again
         if self.nav_purpose == 'spin':
             self.patrol_phase = 'drive'
             if status != GoalStatus.STATUS_CANCELED:
                 self.patrol_index += 1
             return
 
-        # patrol goal: reached waypoint so look around, or cancelled to chase ball (keep same waypoint)
+        # patrol goal: reached waypoint so look around or cancelled to chase ball
         if self.nav_purpose == 'patrol':
             if status == GoalStatus.STATUS_SUCCEEDED:
                 self.patrol_phase = 'spin'
@@ -374,7 +377,7 @@ class BallCollector(Node):
                     self.patrol_index += 1
             return
 
-        # ball goal: ignore result if roller already grabbed ball (STORE) or goal was cancelled
+        # ball goal: ignore result if roller already grabbed ball or goal was cancelled
         if self.state != State.APPROACH or status == GoalStatus.STATUS_CANCELED:
             return
         if status == GoalStatus.STATUS_SUCCEEDED:
@@ -384,22 +387,23 @@ class BallCollector(Node):
             self.give_up_on_target('navigation failed')
 
     def on_pickup_result(self, future):
-        # move to STORE after successful pickup
+        """Move to STORE after successful pickup."""
+
         self.pickup_pending = False
         response = future.result()
         if self.state != State.COLLECT:
-            return      # roller count already moved us to STORE
+            return
         if response.success or self.target_picked_up:
             self.get_logger().info('ball picked up so switching to STORE')
             self.state = State.STORE
         elif self.pickup_attempts < self.pickup_retries:
-            # roller may have just removed ball and /balls_collected hasn't arrived yet, so try again
             self.get_logger().warning(f'pickup failed ({response.message}) so trying again')
         else:
             self.give_up_on_target(f'pickup failed ({response.message})')
 
     def on_store_result(self, future):
-        # bin count comes from /balls_collected, so just remember ball as collected
+        """Bin count comes from /balls_collected, so just remember ball as collected."""
+
         self.store_pending = False
         if not future.result().success:
             # stop so ball held by robot isnt forgotten
@@ -414,8 +418,7 @@ class BallCollector(Node):
         self.state = State.SEARCH
 
     def step(self):
-        # one step of the state machine: do what the current state needs and switch
-        # self.state when its job is finished.
+        """One step of the state machine: do what the current state needs and switch self.state when finished job."""
 
         # DONE: stop sending navigation and pickup requests
         if self.state == State.DONE:
@@ -428,7 +431,7 @@ class BallCollector(Node):
             self.state = State.DONE
             return
 
-        # straight-line drive (e.g. through net gap) finishes before anything else
+        # straight-line drive finishes before anything else - if in net gap, etc
         if self.force_start is not None:
             self.force_drive()
             return
@@ -453,7 +456,7 @@ class BallCollector(Node):
                     self.get_logger().info('court covered and no balls left so DONE')
                     self.state = State.DONE
                     return
-                if self.patrol_phase == 'spin':
+                if self.patrol_phase == 'spin':the
                     if not self.spin_client.wait_for_server(timeout_sec = 0.1):
                         self.get_logger().warning('waiting for Nav2 spin action', throttle_duration_sec = 5.0)
                         return

@@ -1,26 +1,25 @@
-# settings for ball_collector amd ball_tracker. OWNER: Tasneem.
+# Settings for ball_collector amd ball_tracker. OWNER: Tasneem.
 
 ball_collector:
   ros__parameters:
     use_sim_time: true
     bin_capacity: 30
     ball_match_distance: 0.4
-    # although ball_pickup removes ball, ball_tracker might leave last coordinate
-    # so ignore sighting of ball mad close
+    # although ball_pickup removes ball, ball_tracker might leave last coordinate so ignore sighting of ball mad close
     collected_ignore_distance: 0.6
     roller_match_distance: 0.8
     pickup_retries: 3
-    max_recoveries: 2           # Nav2 recovery moves before giving up on a goal
-    force_distance: 5.0         # m; drive straight to a waypoint this close if Nav2 can't plan
+    max_recoveries: 2           # Nav2 recovery moves before giving up on goal
+    force_distance: 5.0         # m; drive straight to waypoint this close if Nav2 can't plan
     force_timeout: 15.0         # s; give up on straight drive after this
-    # robot drives to each waypoint and spins there to look for balls (map x = 6 is the net)
+    # robot drives to each waypoint and spins there to look for balls (map x = 6 is net)
     patrol_waypoints: [
-      # this side of the net
+      # this side of net
        2.0, -3.5,   -4.5, -3.5,
       -4.5,  3.5,    2.0,  3.5,
-      # through the gap beside the net post
+      # through gap beside net post
        4.5,  6.55,   7.5,  6.55,
-      # other side of the net
+      # other side of net
       10.0,  3.5,   16.0,  3.5,
       16.0, -3.5,   10.0, -3.5
     ]
@@ -30,10 +29,10 @@ ball_tracker:
     use_sim_time: true
     map_frame: map
     # vision stamps points with camera_link but fills them in optical order
-    # (z forward) - changet to false if the camera gets a proper camera_optical_frame
+    # (z forward) - change to false if the camera gets proper camera_optical_frame
     detections_in_optical_convention: true
     max_detection_range: 4.5
-    ball_height: 0.0335         # m; ball radius, so its center height on the ground
+    ball_height: 0.0335         # m; ball radius so its center height on ground
     match_distance: 0.4         # m; keep equal to ball_collector ball_match_distance
-    min_hits: 3                 # sightings before a ball is published
+    min_hits: 3                 # sightings before ball is published
     forget_after: 60.0          # s; drop sightings never confirmed

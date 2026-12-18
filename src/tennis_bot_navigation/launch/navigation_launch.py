@@ -1,7 +1,4 @@
-"""Start navigation, the collector, and temporary fake pickup and storage services. OWNER: Tasneem.
-
-TODO: also start Nav2 (nav2_bringup's navigation_launch.py) with config/nav2_params.yaml.
-"""
+"""Start navigation, the collector and tracker services. OWNER: Tasneem."""
 import os
 
 from launch import LaunchDescription
@@ -26,7 +23,7 @@ def generate_launch_description():
             'use_sim_time': 'true',
         }.items(),
     )
-    # start the ball collection node
+    # start ball collection node
     ball_collector = Node(
         package = 'tennis_bot_navigation',
         executable = 'ball_collector',
