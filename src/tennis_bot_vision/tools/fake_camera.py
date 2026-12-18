@@ -1,6 +1,6 @@
-"""Publish one photo as a fake camera so we can test the detector without the simulator.
+"""Publishes one photo over and over like a camera, so we can test the detector without Gazebo.
 
-    python3 tools/fake_camera.py sample_images/ball1.png
+    python3 tools/fake_camera.py sample_images/ball1.jpeg
 """
 import sys
 
@@ -17,7 +17,7 @@ class FakeCamera(Node):
         self.bridge = CvBridge()
         self.img = cv2.imread(path)
         h, w = self.img.shape[:2]
-        f = 500.0                       # made-up focal length in pixels
+        f = 500.0                       # focal length in pixels, just a guess
         self.info = CameraInfo()
         self.info.width, self.info.height = w, h
         self.info.k = [f, 0.0, w / 2, 0.0, f, h / 2, 0.0, 0.0, 1.0]

@@ -1,4 +1,4 @@
-"""Start the whole system: simulation, SLAM, vision, navigation."""
+"""Starts the whole system: simulation, SLAM, vision and navigation."""
 import os
 
 from ament_index_python.packages import get_package_share_directory

@@ -3,7 +3,7 @@
   <name>tennis_bot_slam</name>
   <version>0.1.0</version>
   <description>SLAM and mapping.</description>
-  <maintainer email="mina@example.com">Mina</maintainer>
+  <maintainer email="yimam006@umn.edu">Mina</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>launch</exec_depend>

@@ -4,7 +4,7 @@
   <world name="tennis_court">
 
     
-    <!-- 1. GAZEBO SYSTEMS              -->
+    <!-- 1. Gazebo systems -->
     
     
     <plugin filename="gz-sim-physics-system"
@@ -22,7 +22,7 @@
     </plugin>
 
    
-    <!-- 2. LIGHTING                    -->
+    <!-- 2. Lighting -->
    
 
     <light type="directional" name="sun">
@@ -34,7 +34,7 @@
     </light>
 
    
-    <!-- 3. TENNIS COURT FLOOR          -->
+    <!-- 3. Tennis court floor -->
     
 
     <model name="court_floor">
@@ -70,7 +70,7 @@
     </model>
 
     
-    <!-- 4. WHITE COURT LINES           -->
+    <!-- 4. White court lines -->
     
 
     <model name="court_lines">
@@ -166,7 +166,7 @@
     </model>
 
   
-    <!-- 5. TENNIS NET                   -->
+    <!-- 5. Tennis net -->
 
 
     <model name="tennis_net">
@@ -221,7 +221,7 @@
     </model>
 
 
-    <!-- 6. TENNIS BALL 1               -->
+    <!-- 6. Tennis ball 1 -->
 
 
     <model name="tennis_ball_1">
@@ -251,7 +251,7 @@
     </model>
 
     
-    <!-- 7. TENNIS BALL 2               -->
+    <!-- 7. Tennis ball 2 -->
     
 
     <model name="tennis_ball_2">
@@ -281,7 +281,7 @@
     </model>
 
   
-    <!-- 8. TENNIS BALL 3               -->
+    <!-- 8. Tennis ball 3 -->
     
 
     <model name="tennis_ball_3">

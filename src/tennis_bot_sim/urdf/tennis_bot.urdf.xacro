@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <robot name="tennis_bot"
        xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <!-- ROBOT DIMENSIONS                 -->
+  <!-- Robot dimensions -->
 
 
   <xacro:property name="chassis_length" value="0.45"/>
@@ -15,7 +15,7 @@
   <xacro:property name="base_height" value="0.15"/>
 
 
-  <!-- MAIN ROBOT CHASSIS                -->
+  <!-- Main robot chassis -->
 
 
   <link name="base_link">
@@ -45,7 +45,7 @@
   </link>
 
 
-  <!-- REUSABLE DRIVE WHEEL              -->
+  <!-- Reusable drive wheel -->
 
 
 
@@ -83,13 +83,13 @@
     </joint>
   </xacro:macro>
 
-  <!-- LEFT AND RIGHT WHEELS -->
+  <!-- Left and right wheels -->
 
   <xacro:drive_wheel name="left_wheel" y="${wheel_y}"/>
   <xacro:drive_wheel name="right_wheel" y="${-wheel_y}"/>
 
 
-  <!-- REAR CASTER WHEEL                 -->
+  <!-- Rear caster wheel -->
 
 
   <link name="caster_link">
@@ -122,7 +122,7 @@
   </joint>
 
 
-<!-- FRONT CASTER WHEEL -->
+<!-- Front caster wheel -->
   <link name="front_caster_link">
     <inertial>
       <mass value="0.2"/>
@@ -139,7 +139,7 @@
   <gazebo reference="caster_link"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
   <gazebo reference="front_caster_link"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
 
-  <!-- LIDAR SENSOR                      -->
+  <!-- Lidar sensor -->
 
 
   <link name="lidar_link">
@@ -172,7 +172,7 @@
   </joint>
 
 
-  <!-- CAMERA SENSOR                     -->
+  <!-- Camera sensor -->
 
 
   <link name="camera_link">
@@ -205,7 +205,7 @@
   </joint>
 
 
-  <!-- REAR TENNIS BALL COLLECTION BASKET -->
+  <!-- Rear tennis ball collection basket -->
 
   <xacro:property name="basket_length" value="0.30"/>
   <xacro:property name="basket_width" value="0.32"/>
@@ -302,7 +302,7 @@
     <origin xyz="-0.38 0 0.04" rpy="0 0 0"/>
   </joint>
 
-  <!-- GAZEBO DIFFERENTIAL DRIVE          -->
+  <!-- Gazebo differential drive -->
 
 
   <gazebo>
@@ -327,7 +327,7 @@
   </gazebo>
 
 
-  <!-- GAZEBO LIDAR SENSOR                -->
+  <!-- Gazebo lidar sensor -->
 
 
   <gazebo reference="lidar_link">
@@ -359,7 +359,7 @@
   </gazebo>
 
 
-  <!-- GAZEBO RGB CAMERA                  -->
+  <!-- Gazebo RGB camera -->
 
 
   <gazebo reference="camera_link">

@@ -1,10 +1,10 @@
-# OWNER: Mina. slam_toolbox parameters. Names must match docs/interfaces.md.
-# Started from slam_toolbox's mapper_params_online_async.yaml (Jazzy) and adjusted for a
-# small robot on a tennis court. base_frame, max_laser_range and use_sim_time can be
-# overridden from slam.launch.py (e.g. for the TurtleBot3 practice run).
+# OWNER: Mina. slam_toolbox parameters. The names have to match docs/interfaces.md.
+# Started from slam_toolbox's mapper_params_online_async.yaml (Jazzy) and changed for a
+# small robot on a tennis court. slam.launch.py can override base_frame, max_laser_range
+# and use_sim_time (like for the TurtleBot3 practice run).
 slam_toolbox:
   ros__parameters:
-    # --- Solver (defaults from slam_toolbox) ---
+    # --- Solver (just the slam_toolbox defaults) ---
     solver_plugin: solver_plugins::CeresSolver
     ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
     ceres_preconditioner: SCHUR_JACOBI
@@ -24,24 +24,24 @@ slam_toolbox:
 
     # --- Timing ---
     throttle_scans: 1
-    transform_publish_period: 0.02   # s, how often map->odom is published
-    map_update_interval: 2.0         # s, how often /map is republished (lower = livelier RViz)
-    minimum_time_interval: 0.5       # s between scans that are added to the map
+    transform_publish_period: 0.02   # s, how often map->odom gets published
+    map_update_interval: 2.0         # s, how often /map is published again (lower = RViz updates more often)
+    minimum_time_interval: 0.5       # s between scans that get added to the map
     transform_timeout: 0.2
     tf_buffer_duration: 30.0
-    stack_size_to_use: 40000000      # needed for serializing large maps
+    stack_size_to_use: 40000000      # needed to save big maps
 
     # --- Map ---
-    resolution: 0.05                 # m per cell; a ball is 0.067 m, so it's about 1 cell
-    min_laser_range: 0.12            # ignore hits on the robot itself
+    resolution: 0.05                 # m per cell; a ball is 0.067 m so it's about 1 cell
+    min_laser_range: 0.12            # ignore hits on the robot's own body
     max_laser_range: 12.0            # override to 3.5 for the TurtleBot3 LDS
     occupancy_threshold: 0.1
 
     # --- Scan matching ---
     use_scan_matching: true
     use_scan_barycenter: true
-    minimum_travel_distance: 0.3     # m; add a scan after moving this far...
-    minimum_travel_heading: 0.3      # rad; ...or turning this much
+    minimum_travel_distance: 0.3     # m; add a scan after the robot moves this far...
+    minimum_travel_heading: 0.3      # rad; ...or turns this much
     scan_buffer_size: 10
     scan_buffer_maximum_scan_distance: 10.0
     link_match_minimum_response_fine: 0.1
@@ -70,5 +70,5 @@ slam_toolbox:
     loop_search_space_resolution: 0.05
     loop_search_space_smear_deviation: 0.03
 
-    # --- Interactive mode (lets you move nodes in RViz; off saves CPU) ---
+    # --- Interactive mode (lets you move nodes around in RViz, off saves CPU) ---
     enable_interactive_mode: false

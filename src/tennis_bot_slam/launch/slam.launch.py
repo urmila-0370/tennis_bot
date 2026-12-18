@@ -1,19 +1,19 @@
-"""Run slam_toolbox (and optionally RViz). OWNER: Mina.
+"""Runs slam_toolbox (and RViz if you want it). OWNER: Mina.
 
-Needs /scan and odom->base_link from the sim. Provides /map and map->odom.
+Needs /scan and odom->base_link from the sim. Gives us /map and map->odom.
 
 Examples:
-    # our robot (default)
+    # our robot (the default)
     ros2 launch tennis_bot_slam slam.launch.py
 
-    # practice on the TurtleBot3 house world
+    # practicing with the TurtleBot3 house world
     ros2 launch tennis_bot_slam slam.launch.py base_frame:=base_footprint max_laser_range:=3.5
 
 Arguments:
     use_sim_time     true      use /clock from Gazebo
-    rviz             true      also open RViz with config/rviz/slam.rviz
-    base_frame       base_link robot frame (TurtleBot3 uses base_footprint)
-    max_laser_range  12.0      meters; keep at or below the LiDAR's real range
+    rviz             true      also opens RViz with config/rviz/slam.rviz
+    base_frame       base_link the robot's frame (TurtleBot3 uses base_footprint)
+    max_laser_range  12.0      meters; keep it at or below the LiDAR's real range
     params_file      config/slam_toolbox_params.yaml
 """
 import os
@@ -50,9 +50,9 @@ def generate_launch_description():
             default_value=os.path.join(share, 'config', 'slam_toolbox_params.yaml')),
     ]
 
-    # In Jazzy slam_toolbox is a lifecycle node: it does nothing until it is configured and
-    # activated, so we do both right after it starts. (If it isn't a lifecycle node in your
-    # version, these events are simply ignored.)
+    # in Jazzy slam_toolbox is a lifecycle node, so it does nothing until it's configured and
+    # activated. We do both right after it starts. (If your version isn't a lifecycle node
+    # these events just get ignored.)
     slam = LifecycleNode(
         package='slam_toolbox',
         executable='async_slam_toolbox_node',

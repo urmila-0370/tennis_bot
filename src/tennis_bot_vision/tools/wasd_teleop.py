@@ -12,7 +12,7 @@ from geometry_msgs.msg import TwistStamped
 LINEAR_SPEED = 0.3    # m/s
 ANGULAR_SPEED = 0.8   # rad/s
 
-# key -> (linear, angular)
+# each key maps to (linear, angular)
 KEYS = {
     'w': (LINEAR_SPEED, 0.0),
     's': (-LINEAR_SPEED, 0.0),
@@ -32,6 +32,7 @@ def make_cmd(node, linear, angular):
 
 
 def get_key(timeout):
+    # wait up to `timeout` seconds for a key, give back '' if nothing was pressed
     ready, _, _ = select.select([sys.stdin], [], [], timeout)
     return sys.stdin.read(1) if ready else ''
 
@@ -41,12 +42,12 @@ def main():
     node = rclpy.create_node('wasd_teleop')
     pub = node.create_publisher(TwistStamped, '/cmd_vel', 10)
 
-    print('Drive the robot with the keyboard.\n')
-    print('W forward, S backward, A turn left, D turn right, SPACE stop, Q quit.')
-    print('Click on the terminal window before pressing keys.')
-    print('(Keys are not shown on screen. That is normal.)\n')
+    print('Keyboard control for the robot.\n')
+    print('w = forward, s = backward, a = turn left, d = turn right, space = stop, q = quit')
+    print('click on this terminal first so it gets your key presses')
+    print("(you won't see the keys you type, that's normal)\n")
 
-    settings = termios.tcgetattr(sys.stdin)
+    settings = termios.tcgetattr(sys.stdin)   # save the terminal settings so we can put them back
     linear = 0.0
     angular = 0.0
 
@@ -58,12 +59,13 @@ def main():
                 break
             if key in KEYS:
                 linear, angular = KEYS[key]
+            # keeps sending the last command so the robot keeps moving
             pub.publish(make_cmd(node, linear, angular))
     except KeyboardInterrupt:
         pass
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
-        pub.publish(make_cmd(node, 0.0, 0.0))   # stop the robot on exit
+        pub.publish(make_cmd(node, 0.0, 0.0))   # make sure the robot stops when we quit
         rclpy.spin_once(node, timeout_sec=0.1)
         node.destroy_node()
         if rclpy.ok():

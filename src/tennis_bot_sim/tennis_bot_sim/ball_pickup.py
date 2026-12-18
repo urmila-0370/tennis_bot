@@ -1,11 +1,11 @@
 """Picking up balls. OWNER: Fabiha (roller pickup added by Urmila).
 
-A "virtual roller": any ball inside a box in front of the robot gets
+This is a "virtual roller": any ball inside a box in front of the robot gets
 removed from Gazebo and counted on /balls_collected.
-Also provides the /robot/pickup service (std_srvs/Trigger).
+It also has the /robot/pickup service (std_srvs/Trigger).
 
-Robot and ball poses are read from Gazebo with `gz topic` in a background
-thread, because the ROS bridge does not pass entity names.
+The robot and ball poses come from Gazebo using `gz topic` in a background
+thread, because the ROS bridge doesn't pass the entity names.
 """
 
 import math
@@ -23,7 +23,7 @@ from ros_gz_interfaces.msg import Entity
 from ros_gz_interfaces.srv import DeleteEntity
 
 
-# Get the robot's direction from its orientation.
+# gets the direction the robot is facing (yaw) from its orientation
 def get_yaw(orientation):
     x = orientation.x
     y = orientation.y
@@ -36,14 +36,14 @@ def get_yaw(orientation):
     return math.atan2(sin_yaw, cos_yaw)
 
 
-# Calculate the distance between the robot and a tennis ball.
+# distance between the robot and a tennis ball
 def calculate_distance(robot_pose, ball_pose):
     dx = ball_pose.position.x - robot_pose.position.x
     dy = ball_pose.position.y - robot_pose.position.y
     return math.sqrt(dx**2 + dy**2)
 
 
-# Check whether the tennis ball is in front of the robot.
+# checks if the ball is in front of the robot
 def is_ball_in_front(robot_pose, ball_pose):
     yaw = get_yaw(robot_pose.orientation)
 
@@ -53,11 +53,12 @@ def is_ball_in_front(robot_pose, ball_pose):
     forward_x = math.cos(yaw)
     forward_y = math.sin(yaw)
 
+    # dot product is positive when the ball is on the front side
     dot_product = dx * forward_x + dy * forward_y
     return dot_product > 0
 
 
-# Find the balls that are close enough and in front of the robot.
+# finds the balls that are close enough and in front of the robot
 def balls_in_range(robot_pose, ball_poses, max_distance):
     nearby_balls = []
 
@@ -70,28 +71,28 @@ def balls_in_range(robot_pose, ball_poses, max_distance):
     return nearby_balls
 
 
-# Check whether a ball is inside the roller zone (a box in front of the robot).
+# checks if a ball is inside the roller zone (a box in front of the robot)
 def is_ball_in_roller_zone(robot_pose, ball_pose, reach, half_width):
     yaw = get_yaw(robot_pose.orientation)
 
     dx = ball_pose.position.x - robot_pose.position.x
     dy = ball_pose.position.y - robot_pose.position.y
 
-    # How far ahead of the robot, and how far to the side, the ball is.
+    # how far in front of the robot the ball is, and how far off to the side
     forward = dx * math.cos(yaw) + dy * math.sin(yaw)
     side = -dx * math.sin(yaw) + dy * math.cos(yaw)
 
-    # -0.25 also catches a ball that has slipped under the body.
+    # the -0.25 is so a ball that slipped under the body still gets picked up
     return -0.25 < forward <= reach and abs(side) <= half_width
 
 
-# READING POSES FROM GAZEBO
+# reading poses from Gazebo
 
 NUMBER = r'(-?[\d.]+(?:[eE][-+]?\d+)?)'
 
 
 def read_part(block, label, defaults):
-    """Read x/y/z/w numbers from the 'label { ... }' part of a pose block."""
+    """Reads the x/y/z/w numbers out of the 'label { ... }' part of a pose block."""
     values = dict(defaults)
     part = re.search(label + r' \{(.*?)\}', block, re.S)
 
@@ -105,7 +106,7 @@ def read_part(block, label, defaults):
 
 
 def read_world_poses(world_name):
-    """Return {entity name: Pose} for everything in the Gazebo world."""
+    """Returns {entity name: Pose} for everything in the Gazebo world."""
     result = subprocess.run(
         ['gz', 'topic', '-e', '-t', f'/world/{world_name}/pose/info', '-n', '1'],
         capture_output=True, text=True, timeout=5.0
@@ -113,6 +114,7 @@ def read_world_poses(world_name):
 
     poses = {}
 
+    # the gz output is text, so split it into one block per entity and pull the numbers out
     for block in re.split(r'(?m)^pose \{', result.stdout)[1:]:
         name_match = re.search(r'name: "([^"]+)"', block)
         if not name_match:
@@ -141,11 +143,11 @@ class BallPickup(Node):
     def __init__(self):
         super().__init__('ball_pickup')
 
-        # How far in front of the robot's center a ball can be picked up.
+        # how far in front of the robot's center a ball can be picked up
         self.declare_parameter('pickup_distance', 0.5)
-        # Half the width of the roller zone (metres).
+        # half the width of the roller zone (meters)
         self.declare_parameter('roller_half_width', 0.2)
-        # Pick up balls automatically as the robot drives over them.
+        # pick up balls automatically when the robot drives over them
         self.declare_parameter('auto_pickup', True)
         self.declare_parameter('robot_name', 'tennis_bot')
         self.declare_parameter('world_name', 'tennis_court')
@@ -156,14 +158,14 @@ class BallPickup(Node):
         self.robot_name = self.get_parameter('robot_name').value
         self.world_name = self.get_parameter('world_name').value
 
-        # Latest world poses from Gazebo.
+        # newest poses we got from Gazebo
         self.robot_pose = None
         self.ball_poses = {}      # ball name -> Pose
-        self.pending = set()      # balls with a delete request in flight
+        self.pending = set()      # balls that have a delete request in progress
         self.recent = {}          # ball name -> time it was removed
         self.collected = 0
 
-        # Gazebo "delete entity" service (bridged by sim.launch.py).
+        # Gazebo's "delete entity" service (bridged in sim.launch.py)
         self.delete_client = self.create_client(
             DeleteEntity,
             f'/world/{self.world_name}/remove'
@@ -173,18 +175,18 @@ class BallPickup(Node):
 
         self.create_service(Trigger, '/robot/pickup', self.handle_pickup)
 
-        # Keep the poses up to date in the background.
+        # keeps the poses up to date in the background
         self.stop_event = threading.Event()
         self.poll_thread = threading.Thread(target=self.poll_poses, daemon=True)
         self.poll_thread.start()
 
-        # Check the roller zone 10 times per second.
+        # check the roller zone 10 times a second
         if self.auto_pickup:
             self.create_timer(0.1, self.auto_pickup_callback)
 
-        self.get_logger().info('Ball pickup node started.')
+        self.get_logger().info('pickup node is running')
 
-    # Runs in a background thread: read Gazebo poses over and over.
+    # runs in a background thread, keeps reading the Gazebo poses over and over
     def poll_poses(self):
         warned = False
 
@@ -192,17 +194,17 @@ class BallPickup(Node):
             try:
                 poses = read_world_poses(self.world_name)
             except Exception as error:
-                self.get_logger().warning(f'Could not read poses: {error}')
+                self.get_logger().warning(f'could not read poses: {error}')
                 time.sleep(1.0)
                 continue
 
             robot = poses.get(self.robot_name)
 
             if robot is None:
-                if not warned:
+                if not warned:     # only warn once so the terminal doesn't get spammed
                     self.get_logger().warning(
-                        f'Robot "{self.robot_name}" not found in Gazebo poses '
-                        f'({len(poses)} entities read).'
+                        f'cannot find robot "{self.robot_name}" in Gazebo poses '
+                        f'(read {len(poses)} entities)'
                     )
                     warned = True
             else:
@@ -215,7 +217,7 @@ class BallPickup(Node):
 
             time.sleep(0.1)
 
-    # Names of the balls currently inside the roller zone.
+    # names of the balls that are in the roller zone right now
     def balls_in_zone(self):
         zone = []
         now = time.time()
@@ -224,7 +226,7 @@ class BallPickup(Node):
             if name in self.pending:
                 continue
             if now - self.recent.get(name, 0.0) < 3.0:
-                continue
+                continue    # just removed it, gz might still list it for a moment
             if is_ball_in_roller_zone(
                 self.robot_pose, pose,
                 self.pickup_distance, self.roller_half_width
@@ -233,10 +235,10 @@ class BallPickup(Node):
 
         return zone
 
-    # Remove a collected tennis ball from Gazebo.
+    # removes a collected ball from Gazebo
     def remove_ball(self, name):
         if not self.delete_client.service_is_ready():
-            self.get_logger().warning('Gazebo remove service is not ready.')
+            self.get_logger().warning('Gazebo remove service not ready yet')
             return False
 
         request = DeleteEntity.Request()
@@ -250,14 +252,14 @@ class BallPickup(Node):
         )
         return True
 
-    # Runs when Gazebo answers the delete request.
+    # runs when Gazebo answers the delete request
     def removed_callback(self, name, future):
         self.pending.discard(name)
 
         try:
             ok = future.result().success
         except Exception as error:
-            self.get_logger().error(f'Delete failed for {name}: {error}')
+            self.get_logger().error(f'could not delete {name}: {error}')
             return
 
         if ok:
@@ -266,12 +268,12 @@ class BallPickup(Node):
             self.collected += 1
             self.count_pub.publish(Int32(data=self.collected))
             self.get_logger().info(
-                f'Collected {name}. Total collected: {self.collected}'
+                f'collected {name}, total so far: {self.collected}'
             )
         else:
-            self.get_logger().warning(f'Gazebo did not remove {name}.')
+            self.get_logger().warning(f'Gazebo would not remove {name}')
 
-    # Runs 10 times per second: pick up whatever is in the roller zone.
+    # runs 10 times a second, picks up anything in the roller zone
     def auto_pickup_callback(self):
         if self.robot_pose is None:
             return
@@ -279,29 +281,29 @@ class BallPickup(Node):
         for name in self.balls_in_zone():
             self.remove_ball(name)
 
-    # Handle requests sent to the /robot/pickup service.
+    # handles requests to the /robot/pickup service
     def handle_pickup(self, request, response):
         if self.robot_pose is None:
             response.success = False
-            response.message = 'Robot position is not available.'
+            response.message = 'robot position not available yet'
             return response
 
         names = self.balls_in_zone()
 
         if not names:
             response.success = False
-            response.message = 'No ball in front of the robot.'
+            response.message = 'no ball in front of the robot'
             return response
 
         for name in names:
             self.remove_ball(name)
 
         response.success = True
-        response.message = f'Picking up {len(names)} ball(s).'
+        response.message = f'picking up {len(names)} ball(s)'
         return response
 
 
-# Start the ball pickup node.
+# starts the ball pickup node
 def main(args=None):
     rclpy.init(args=args)
     node = BallPickup()

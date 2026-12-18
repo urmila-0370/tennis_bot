@@ -1,6 +1,6 @@
-"""Launch the tennis court and tennis robot. OWNER: Fabiha.
+"""Launches the tennis court and the robot. OWNER: Fabiha.
 
-Also starts the ball pickup node and spawns the random balls.
+It also starts the ball pickup and storage nodes and spawns the random balls.
 """
 
 import os
@@ -21,19 +21,19 @@ def generate_launch_description():
     sim_share = get_package_share_directory('tennis_bot_sim')
     ros_gz_sim = get_package_share_directory('ros_gz_sim')
 
-    # Tennis court world
+    # the tennis court world file
     world = os.path.join(sim_share, 'worlds', 'tennis_court.sdf')
 
-    # Robot Xacro file
+    # the robot xacro file
     robot_xacro = os.path.join(sim_share, 'urdf', 'tennis_bot.urdf.xacro')
 
-    # Process Xacro into robot_description
+    # run xacro to turn it into the robot_description
     robot_description = ParameterValue(
         Command(['xacro ', robot_xacro]),
         value_type=str
     )
 
-    # Start Gazebo
+    # start Gazebo (-r makes it start running right away)
     gz_sim = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(ros_gz_sim, 'launch', 'gz_sim.launch.py')
@@ -41,7 +41,7 @@ def generate_launch_description():
         launch_arguments={'gz_args': '-r ' + world}.items()
     )
 
-    # Publish robot description and TF
+    # publishes the robot description and the TF between its links
     robot_state_publisher = Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
@@ -52,7 +52,7 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Spawn robot in Gazebo (x = -6 keeps it away from the net at x = 0)
+    # put the robot in Gazebo (x = -6 keeps it away from the net at x = 0)
     spawn_robot = Node(
         package='ros_gz_sim',
         executable='create',
@@ -66,7 +66,7 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Bridge Gazebo topics to ROS (list is in config/bridge.yaml)
+    # bridge for the Gazebo topics to ROS (the list is in config/bridge.yaml)
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
@@ -77,7 +77,7 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Bridge Gazebo create/remove services so ROS nodes can spawn and delete balls
+    # bridge for Gazebo's create and remove services so ROS nodes can spawn and delete balls
     service_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
@@ -88,8 +88,8 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Picks up (removes) balls that the robot drives into, publishes /balls_collected
-    # and provides the /robot/pickup service.
+    # removes balls the robot drives into, publishes /balls_collected
+    # and has the /robot/pickup service
     ball_pickup = Node(
         package='tennis_bot_sim',
         executable='ball_pickup',
@@ -97,7 +97,7 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Puts a ball in the robot's basket for every ball picked up
+    # puts a ball in the robot's basket for every ball that gets picked up
     ball_storage = Node(
         package='tennis_bot_sim',
         executable='ball_storage',
@@ -105,8 +105,8 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Spawns the 5 random balls. It runs once and exits, after waiting
-    # 8 seconds so Gazebo and the service bridge are ready.
+    # spawns the 5 random balls. It runs once and then exits. We wait
+    # 8 seconds first so Gazebo and the service bridge are ready.
     ball_spawner = TimerAction(
         period=8.0,
         actions=[
