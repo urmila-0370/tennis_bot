@@ -51,14 +51,14 @@ def estimate_distance(radius_px, focal_length_px, ball_diameter_m=0.067):
 def pixel_to_camera_point(pixel_x, pixel_y, distance_m, camera_info):
     """Turn a pixel and a distance into an (x, y, z) point in the camera frame.
 
-    Uses the intrinsics (fx, fy, cx, cy) from the CameraInfo message.
+    uses the intrinsics (fx, fy, cx, cy) from the CameraInfo message.
     """
     fx, fy = camera_info.k[0], camera_info.k[4]
     cx, cy = camera_info.k[2], camera_info.k[5]
-    x = (pixel_x - cx) * distance_m / fx    # right
-    y = (pixel_y - cy) * distance_m / fy    # down
-    return x, y, distance_m                 # z = forward
-
+    ray_x = (pixel_x - cx) / fx    # right
+    ray_y = (pixel_y - cy) / fy    # down
+    scale = distance_m / math.sqrt(ray_x ** 2 + ray_y ** 2 + 1.0)
+    return ray_x * scale, ray_y * scale, scale                # z = forward
 
 def draw_detections(image_bgr, balls):
     """Return a copy of the image with circles drawn around the detected balls."""
