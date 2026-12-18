@@ -117,7 +117,7 @@ class BallStorage(Node):
 
     # Handle requests sent to the /robot/store_ball service.
     def handle_store(self, request, response):
-        if self.removed > self.capacity:
+        if self.removed >= self.capacity:
             response.success = False
             response.message = 'Basket is full.'
             return response
