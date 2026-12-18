@@ -31,7 +31,7 @@ ball_tracker:
     # vision stamps points with camera_link but fills them in optical order
     # (z forward) - change to false if the camera gets proper camera_optical_frame
     detections_in_optical_convention: true
-    max_detection_range: 4.5
+    max_detection_range: 3.0
     ball_height: 0.0335         # m; ball radius so its center height on ground
     match_distance: 0.4         # m; keep equal to ball_collector ball_match_distance
     min_hits: 3                 # sightings before ball is published
