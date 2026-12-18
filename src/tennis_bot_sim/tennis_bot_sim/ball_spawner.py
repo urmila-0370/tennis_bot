@@ -1,5 +1,4 @@
-
-"""Dynamically spawn tennis balls in Gazebo. OWNER: Fabiha."""
+"""Spawns tennis balls in Gazebo while the sim is running. OWNER: Fabiha."""
 
 import random
 import math
@@ -13,7 +12,7 @@ from ament_index_python.packages import get_package_share_directory
 from ros_gz_interfaces.srv import SpawnEntity
 
 
-# COURT CONFIGURATION
+# court configuration
 
 COURT_LENGTH = 30.0
 COURT_WIDTH = 15.0
@@ -31,10 +30,10 @@ EXISTING_BALL_POSITIONS = [
 ]
 
 
-# RANDOM POSITION GENERATION
+# random position generation
 
 def random_ball_pose(court_length, court_width, margin):
-    """Generate a random position inside the court."""
+    """Picks a random (x, y) spot inside the court, staying away from the edges by margin."""
 
     x = random.uniform(
         -court_length / 2 + margin,
@@ -50,7 +49,7 @@ def random_ball_pose(court_length, court_width, margin):
 
 
 def is_position_available(x, y, positions):
-    """Check minimum distance from existing balls."""
+    """True if (x, y) is far enough away from all the balls in positions."""
 
     for other_x, other_y in positions:
 
@@ -66,7 +65,7 @@ def is_position_available(x, y, positions):
 
 
 def generate_ball_positions(count):
-    """Generate collision-free positions for additional balls."""
+    """Makes `count` random ball positions that don't overlap each other or the balls already in the world."""
 
     positions = EXISTING_BALL_POSITIONS.copy()
     balls = []
@@ -86,7 +85,7 @@ def generate_ball_positions(count):
 
         else:
             raise RuntimeError(
-                "Could not find a suitable position for another ball."
+                "couldn't find a free spot for another ball"
             )
 
         name = f'random_tennis_ball_{i + 1}'
@@ -103,10 +102,10 @@ def generate_ball_positions(count):
     return balls
 
 
-# LOAD TENNIS BALL SDF
+# load tennis ball SDF
 
 def load_ball_model():
-    """Load the tennis ball SDF description."""
+    """Reads the tennis ball SDF file and gives it back as text."""
 
     package_path = get_package_share_directory(
         'tennis_bot_sim'
@@ -120,22 +119,22 @@ def load_ball_model():
 
     if not model_path.exists():
         raise FileNotFoundError(
-            f'Tennis ball model not found: {model_path}'
+            f'cannot find the tennis ball model at {model_path}'
         )
 
     with open(model_path, 'r', encoding='utf-8') as file:
         return file.read()
 
-# MAKE COURT BALLS STATIONARY
+# make court balls stationary
 
 def make_court_ball(ball_sdf):
-    """Make a ball that stays where it was spawned."""
+    """Changes the ball SDF so it has no collision and is static, so it stays where it was spawned."""
 
     ball_sdf = re.sub(r'<collision.*?</collision>', '', ball_sdf, flags=re.S)
     ball_sdf = re.sub(r'(<model[^>]*>)', r'\1\n    <static>true</static>', ball_sdf, count=1)
     return ball_sdf
 
-# BALL SPAWNER NODE
+# ball spawner node
 
 class BallSpawner(Node):
 
@@ -160,7 +159,7 @@ class BallSpawner(Node):
         ).value
 
         if ball_count < 0:
-            raise ValueError('ball_count cannot be negative.')
+            raise ValueError('ball_count must be 0 or more')
 
         if random_seed >= 0:
             random.seed(random_seed)
@@ -175,16 +174,16 @@ class BallSpawner(Node):
         )
 
         self.get_logger().info(
-            f'Connecting to Gazebo service: {service_name}'
+            f'connecting to Gazebo service {service_name}'
         )
 
         if not self.spawn_client.wait_for_service(timeout_sec=15.0):
             raise RuntimeError(
-                f'Gazebo service unavailable: {service_name}'
+                f'Gazebo service {service_name} is not available'
             )
 
         self.get_logger().info(
-            'Connected to Gazebo create service.'
+            'connected to the Gazebo create service'
         )
 
         self.ball_sdf = make_court_ball(load_ball_model())
@@ -192,7 +191,7 @@ class BallSpawner(Node):
         self.balls = generate_ball_positions(ball_count)
 
         self.get_logger().info(
-            f'Preparing to spawn {len(self.balls)} balls.'
+            f'about to spawn {len(self.balls)} balls'
         )
 
         self.spawn_all_balls()
@@ -200,7 +199,7 @@ class BallSpawner(Node):
     # SPAWN ONE BALL
 
     def spawn_ball(self, ball):
-        """Send a tennis ball creation request to Gazebo."""
+        """Asks Gazebo to create one ball, returns True if it worked."""
 
         request = SpawnEntity.Request()
 
@@ -216,7 +215,7 @@ class BallSpawner(Node):
         request.entity_factory.relative_to = 'world'
 
         self.get_logger().info(
-            f"Spawning {ball['name']} at "
+            f"spawning {ball['name']} at "
             f"x={ball['x']:.2f}, y={ball['y']:.2f}"
         )
 
@@ -230,13 +229,13 @@ class BallSpawner(Node):
 
         if not future.done():
             self.get_logger().error(
-                f"Timeout while spawning {ball['name']}."
+                f"timed out spawning {ball['name']}"
             )
             return False
 
         if future.exception() is not None:
             self.get_logger().error(
-                f"Service error for {ball['name']}: {future.exception()}"
+                f"service error spawning {ball['name']}: {future.exception()}"
             )
             return False
 
@@ -244,7 +243,7 @@ class BallSpawner(Node):
 
         if response.success:
             self.get_logger().info(
-                f"{ball['name']} spawned successfully!"
+                f"{ball['name']} spawned"
             )
             return True
 
@@ -257,7 +256,7 @@ class BallSpawner(Node):
     # SPAWN ALL BALLS
 
     def spawn_all_balls(self):
-        """Spawn every generated ball and report results."""
+        """Spawns every ball and prints how many worked."""
 
         successful = 0
         failed = 0
@@ -270,34 +269,34 @@ class BallSpawner(Node):
                 failed += 1
 
         self.get_logger().info('==============================')
-        self.get_logger().info('BALL SPAWNING SUMMARY')
+        self.get_logger().info('spawn summary')
         self.get_logger().info('==============================')
 
         self.get_logger().info(
-            f'Requested: {len(self.balls)}'
+            f'requested: {len(self.balls)}'
         )
 
         self.get_logger().info(
-            f'Successful: {successful}'
+            f'worked: {successful}'
         )
 
         self.get_logger().info(
-            f'Failed: {failed}'
+            f'failed: {failed}'
         )
 
         self.get_logger().info('==============================')
 
         if failed == 0:
             self.get_logger().info(
-                'All tennis balls spawned successfully!'
+                'all balls spawned'
             )
         else:
             self.get_logger().warning(
-                f'{failed} tennis ball(s) could not be spawned.'
+                f'{failed} ball(s) failed to spawn'
             )
 
 
-# MAIN
+# main
 
 def main(args=None):
 
@@ -313,7 +312,7 @@ def main(args=None):
         if node is not None:
             node.get_logger().error(str(error))
         else:
-            print(f'BallSpawner failed: {error}')
+            print(f'ball spawner failed: {error}')
 
     finally:
 

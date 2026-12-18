@@ -1,4 +1,4 @@
-"""Start navigation, the collector and tracker services. OWNER: Tasneem."""
+"""Starts Nav2, the ball collector and the ball tracker. OWNER: Tasneem."""
 import os
 
 from launch import LaunchDescription
@@ -8,12 +8,12 @@ from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 
 def generate_launch_description():
-    # find the Nav2 launch file and tennis bot Nav2 settings
+    # find Nav2's launch file and our own settings files
     nav2_share = get_package_share_directory('nav2_bringup')
     config_dir = os.path.join(get_package_share_directory('tennis_bot_navigation'), 'config')
     config = os.path.join(config_dir, 'nav2_params.yaml')
     collector_config = os.path.join(config_dir, 'collector_params.yaml')
-    # start nav2 with the tennis bot settings
+    # start Nav2 using our settings
     nav2 = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(nav2_share, 'launch', 'navigation_launch.py')
@@ -23,14 +23,14 @@ def generate_launch_description():
             'use_sim_time': 'true',
         }.items(),
     )
-    # start ball collection node
+    # the node that decides what the robot does
     ball_collector = Node(
         package = 'tennis_bot_navigation',
         executable = 'ball_collector',
         output = 'screen',
         parameters = [collector_config],
     )
-    # turn vision's /detected_balls into /tennis_balls
+    # turns vision's /detected_balls into /tennis_balls
     ball_tracker = Node(
         package = 'tennis_bot_navigation',
         executable = 'ball_tracker',

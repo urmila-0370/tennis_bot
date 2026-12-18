@@ -10,8 +10,8 @@ CAMERA_INFO = SimpleNamespace(k=[500.0, 0.0, 320.0, 0.0, 500.0, 240.0, 0.0, 0.0,
 
 
 def fake_image_with_ball(cx=200, cy=150, r=20):
-    img = np.full((300, 400, 3), (60, 120, 60), np.uint8)       # green court (BGR)
-    cv2.circle(img, (cx, cy), r, (40, 230, 200), -1)            # yellow-green ball (BGR)
+    img = np.full((300, 400, 3), (60, 120, 60), np.uint8)       # green court, in BGR
+    cv2.circle(img, (cx, cy), r, (40, 230, 200), -1)            # yellow-green ball, in BGR
     return img
 
 

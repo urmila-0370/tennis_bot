@@ -1,7 +1,7 @@
-"""ROS 2 wrapper around detection.py.
+"""ROS 2 node that wraps detection.py.
 
 Subscribes: /camera/image_raw, /camera/camera_info
-Publishes:  /detected_balls (PointStamped, camera optical frame), /vision/debug_image
+Publishes:  /detected_balls (PointStamped, camera frame), /vision/debug_image
 """
 import rclpy
 from cv_bridge import CvBridge
@@ -28,14 +28,14 @@ class BallDetectorNode(Node):
 
     def on_image(self, msg):
         if self.camera_info is None:
-            return                      # need the camera's focal length first
+            return                      # can't do anything until we know the focal length
         frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
         balls = detect_balls(frame)
         for px, py, r in balls:
             d = estimate_distance(r, self.camera_info.k[0])
             x, y, z = pixel_to_camera_point(px, py, d, self.camera_info)
             out = PointStamped()
-            out.header = msg.header     # frame_id = the camera's frame
+            out.header = msg.header     # frame_id is the camera's frame
             out.point.x, out.point.y, out.point.z = x, y, z
             self.ball_pub.publish(out)
         self.debug_pub.publish(self.bridge.cv2_to_imgmsg(draw_detections(frame, balls), "bgr8"))

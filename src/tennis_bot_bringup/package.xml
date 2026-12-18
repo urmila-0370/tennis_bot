@@ -3,7 +3,7 @@
   <name>tennis_bot_bringup</name>
   <version>0.1.0</version>
   <description>Launch files that start everything together.</description>
-  <maintainer email="team@example.com">Tennis Bot Team</maintainer>
+  <maintainer email="loona022@umn.edu">Tennis Bot Team</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>tennis_bot_sim</exec_depend>

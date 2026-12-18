@@ -3,7 +3,7 @@
   <name>tennis_bot_vision</name>
   <version>0.1.0</version>
   <description>Tennis ball detection and 3D position.</description>
-  <maintainer email="urmila@example.com">Urmila</maintainer>
+  <maintainer email="loona022@umn.edu">Urmila</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>

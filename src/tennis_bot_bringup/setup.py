@@ -16,7 +16,7 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='Tennis Bot Team',
-    maintainer_email='team@example.com',
+    maintainer_email='loona022@umn.edu',
     description='Launch files that start everything together.',
     license='Apache-2.0',
     entry_points={'console_scripts': []},
