@@ -456,7 +456,7 @@ class BallCollector(Node):
                     self.get_logger().info('court covered and no balls left so DONE')
                     self.state = State.DONE
                     return
-                if self.patrol_phase == 'spin':the
+                if self.patrol_phase == 'spin':
                     if not self.spin_client.wait_for_server(timeout_sec = 0.1):
                         self.get_logger().warning('waiting for Nav2 spin action', throttle_duration_sec = 5.0)
                         return
